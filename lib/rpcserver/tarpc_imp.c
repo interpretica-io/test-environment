@@ -909,7 +909,7 @@ _thread_create_1_svc(tarpc_thread_create_in *in,
                                  strdup(in->name.name_val));
 
     if (out->retval == 0)
-        out->tid = (tarpc_pthread_t)tid;
+        out->tid = TARPC_PTHREAD_T_H2RPC(tid);
 
     return true;
 }
@@ -923,7 +923,7 @@ _thread_cancel_1_svc(tarpc_thread_cancel_in *in,
     UNUSED(rqstp);
     memset(out, 0, sizeof(*out));
 
-    out->retval = pthread_cancel((pthread_t)in->tid);
+    out->retval = pthread_cancel(TARPC_PTHREAD_T(in->tid));
 
     return true;
 }
@@ -937,7 +937,7 @@ _thread_join_1_svc(tarpc_thread_join_in *in,
     UNUSED(rqstp);
     memset(out, 0, sizeof(*out));
 
-    out->retval = pthread_join((pthread_t)in->tid, NULL);
+    out->retval = pthread_join(TARPC_PTHREAD_T(in->tid), NULL);
     return true;
 }
 
@@ -1062,7 +1062,7 @@ TARPC_FUNC(getpid, {}, { MAKE_CALL(out->retval = func_void()); })
 /*-------------- pthread_self() --------------------------*/
 TARPC_FUNC(pthread_self, {},
 {
-    MAKE_CALL(out->retval = (tarpc_pthread_t)func());
+    MAKE_CALL(out->retval = TARPC_PTHREAD_T_H2RPC(func()));
 }
 )
 
