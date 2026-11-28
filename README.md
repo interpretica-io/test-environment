@@ -1,21 +1,21 @@
 [SPDX-License-Identifier: Apache-2.0]::
 [Copyright (C) 2004-2023 OKTET Labs Ltd. All rights reserved.]::
+[Copyright (C) 2026 Interpretica, Unipessoal Lda. All rights reserved.]::
 
-# OKTET Labs. Test Environment
+<p align="center"><img src=".github/assets/banner.jpg" alt="Test Environment" width="100%"></p>
 
-OKTET Labs Test Environment (TE) is a software product that is intended to
-ease creating automated test suites.
+<p align="center">
+<a href="https://github.com/interpretica-io/test-environment"><img src="https://img.shields.io/badge/language-C-00599C?logo=c&logoColor=white" alt="Language"></a>
+<a href="https://github.com/interpretica-io/test-environment"><img src="https://img.shields.io/badge/platform-linux%20%7C%20macos-informational" alt="Platform"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
+</p>
 
-## Table of Contents
-
-- [OKTET Labs. Test Environment](#oktet-labs-test-environment)
-  - [Table of Contents](#table-of-contents)
-  - [Documentation](#documentation)
-  - [Build](#build)
-    - [Briefly](#briefly)
-    - [Dependencies](#dependencies)
-    - [External libraries](#external-libraries)
-  - [BASH-completion](#bash-completion)
+Test Environment (TE) is a framework for building automated test suites for
+networked systems. It gives a suite its engine — the builder, configurator,
+logger, tester and the RCF that drives remote Test Agents — so the suite only
+describes the configuration and the tests, and the tests drive the device under
+test through those agents. OKTET Labs created it; this repository is
+Interpretica's fork, and it builds and runs on Linux and natively on macOS.
 
 ## Documentation
 
@@ -44,34 +44,17 @@ definitions in `doc/ndn/`.
 
 ## Build
 
-Details of building TE can be found in the generated documentation.
-
-First thing to do:
+Details of building TE can be found in the generated documentation. First set
+the base directory:
 
 ```sh
 export TE_BASE=<TE SOURCES DIR>
 ```
 
-### Briefly
-
-- To build standalone TE (without an external test suite), run:
-
-  ```sh
-  ./dispatcher.sh
-  ```
-
-  and wait until the build is complete.
-
-- To build a test suite, navigate to the test suite directory and execute:
-
-  ```sh
-  ./run.sh
-  ```
-
-  This script will perform the same actions as `dispatcher.sh`, but it will also
-  build the test suite libraries and tests.
-
-### Dependencies
+To build standalone TE, without an external test suite, run `./dispatcher.sh`
+and wait until the build is complete. To build a test suite instead, go to the
+suite directory and run `./run.sh`, which does the same work as `dispatcher.sh`
+and also builds the suite's own libraries and tests.
 
 Dependencies are detailed in the TE build and test suite documentation.
 
@@ -85,17 +68,29 @@ It defaults to an OKTET Labs host that is not reachable from outside.
 
 The archives are looked up in `${TE_EXT_LIBS}/<platform>`, where `<platform>`
 is the second argument of the `TE_EXT_LIBS` macro, e.g.,
-`${TE_EXT_LIBS}/i686-pc-linux-gnu`.
+`${TE_EXT_LIBS}/i686-pc-linux-gnu`. Libraries are `*.tgz` archives that contain
+`lib/` and `include/` directories, and they are unpacked to the installation
+directory of the matching platform.
 
-Libraries should be `*.tgz` archives that contain the `lib/` and `include/`
-directories. They are simply unpacked to the installation directory of the
-corresponding platform.
+### BASH completion
 
-## BASH-completion
-
-If you want to use BASH-completion with TE scripts, add the following line to
-your `~/.bash_completion` file (or any appropriate place):
+To use BASH completion with the TE scripts, add this line to your
+`~/.bash_completion` file, or any place that is sourced for completion:
 
 ```sh
 complete -F _configure_func $default ./dispatcher.sh ./run.sh
 ```
+
+## Upstream
+
+This is Interpretica's fork of
+[ts-factory/test-environment](https://github.com/ts-factory/test-environment).
+OKTET Labs and the upstream contributors wrote the original code and keep their
+copyright. Interpretica's changes are marked in the file headers and in the git
+history, and we send fixes upstream where they fit.
+
+## License
+
+TE is distributed under [Apache-2.0](LICENSE). A few vendored files carry other
+licenses, each recorded in its own `LICENSE-*` file and in the file's own SPDX
+header.
