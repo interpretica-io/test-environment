@@ -4,6 +4,7 @@
 # More information can be found in the TE_TA_APP macro description.
 #
 # Copyright (C) 2020-2022 OKTET Labs Ltd. All rights reserved.
+# Copyright (C) 2026 Interpretica, Unipessoal Lda. All rights reserved.
 
 project('ta_rpcprovider', 'c', meson_version: '>= 0.49.0')
 
