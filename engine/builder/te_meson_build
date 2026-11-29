@@ -267,6 +267,16 @@ process_library_tad() {
 
     if "${without_tad}" ; then
         lib_tad_protocols=""
+        # tad is a multi-build library, so the per-library tad-protocols
+        # option set below is ignored for it (lib/meson.build only honours
+        # per-library options for non-multi-build libraries) and it reads
+        # the platform-global -Dtad-protocols instead. Drop every protocol
+        # from the platform set so that --without-tad actually yields the
+        # dummy TAD stub (lib/tad/meson.build: req_protocols.length() == 0),
+        # with no protocol deps such as libpcap. Without this the flag only
+        # affected the ignored per-library option and TAD was still built
+        # with all protocols.
+        tad_without_protocols="${TAD_PROTOCOLS_ALL}"
     elif test -z "${lib_tad_protocols}" ; then
         lib_tad_protocols="${TAD_PROTOCOLS_ALL}"
     else
