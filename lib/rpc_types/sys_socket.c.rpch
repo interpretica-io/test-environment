@@ -3742,8 +3742,12 @@ cmsg_data_h2rpc(int level, int type, uint8_t *data, int len,
                         tarpc_pktinfo =
                             &rpc_cmsg->data_aux.tarpc_cmsg_data_u.pktinfo;
 
+#ifdef HAVE_STRUCT_IN_PKTINFO_IPI_SPEC_DST
                         tarpc_pktinfo->ipi_spec_dst =
                                     ntohl(pktinfo->ipi_spec_dst.s_addr);
+#else
+                        tarpc_pktinfo->ipi_spec_dst = 0;
+#endif
                         tarpc_pktinfo->ipi_addr =
                                     ntohl(pktinfo->ipi_addr.s_addr);
                         tarpc_pktinfo->ipi_ifindex = pktinfo->ipi_ifindex;
@@ -4235,8 +4239,10 @@ cmsg_data_rpc2h(tarpc_cmsghdr *rpc_cmsg,
                 tarpc_pktinfo =
                     &rpc_cmsg->data_aux.tarpc_cmsg_data_u.pktinfo;
 
+#ifdef HAVE_STRUCT_IN_PKTINFO_IPI_SPEC_DST
                 pktinfo->ipi_spec_dst.s_addr =
                                 htonl(tarpc_pktinfo->ipi_spec_dst);
+#endif
                 pktinfo->ipi_addr.s_addr = htonl(tarpc_pktinfo->ipi_addr);
                 pktinfo->ipi_ifindex = tarpc_pktinfo->ipi_ifindex;
 

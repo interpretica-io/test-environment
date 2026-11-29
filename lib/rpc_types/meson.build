@@ -99,6 +99,17 @@ if cc.has_header_symbol('netinet/in.h', t)
     conf_data.set('HAVE_' + t.to_upper().underscorify(), '1')
 endif
 
+# The Windows IN_PKTINFO (winsock) has no ipi_spec_dst member, unlike the
+# Linux struct in_pktinfo, so gate the code that touches it on this macro.
+t = 'struct in_pktinfo'
+m = 'ipi_spec_dst'
+check_decls_headers = '''
+#include <netinet/in.h>
+'''
+if cc.has_member(t, m, prefix: check_decls_headers)
+    conf_data.set('HAVE_' + (t + '_' + m).to_upper().underscorify(), '1')
+endif
+
 t = 'struct in6_pktinfo'
 if cc.has_header_symbol('netinet/in.h', t)
     conf_data.set('HAVE_' + t.to_upper().underscorify(), '1')
