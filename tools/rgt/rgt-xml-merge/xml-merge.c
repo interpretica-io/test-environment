@@ -313,6 +313,14 @@ rgt_log_end_element(void *in_ctx, const xmlChar *xml_tag)
             break;
 
         case RGT_MERGE_STATE_MSG :
+            /*
+             * A message with an empty body: its start tag is still only
+             * saved (it is printed with the first child or characters).
+             * Print it now, or the end tag below is left unbalanced and
+             * the merged log is not well-formed XML.
+             */
+            fprintf(res_fd, "%s", ctx->last_tag);
+            /* fall through */
         case RGT_MERGE_STATE_MSG_PRINT :
             if (strcmp(tag, "msg") == 0)
             {
