@@ -30,23 +30,29 @@ main(int argc, char **argv)
 
     TEST_STEP("Create a file on TA");
     tapi_file_make_name(&filename);
-    if (tapi_file_create_ta(pco_iut->ta, filename.ptr, "%s", "") != 0)
+    rc = tapi_file_create_ta(pco_iut->ta, filename.ptr, "%s", "");
+    if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("tapi_file_create_ta() failed");
     }
 
     TEST_STEP("Check if the file exists");
     file_check_exist(pco_iut, filename.ptr);
+    //@ ghost int existed = file_exists;
 
     TEST_STEP("Delete the file from TA");
-    if (tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", filename.ptr) != 0)
+    rc = tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", filename.ptr);
+    if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("tapi_file_ta_unlink_fmt() failed");
     }
 
     TEST_STEP("Check if the file is really deleted");
     file_check_not_exist(pco_iut, filename.ptr);
 
+    /*@ assert objective: existed == 1 && file_exists == 0; */
     TEST_SUCCESS;
 
 cleanup:

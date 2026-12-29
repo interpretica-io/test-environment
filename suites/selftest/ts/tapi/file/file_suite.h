@@ -45,11 +45,23 @@
 
 #define BUFSIZE 64
 
+/* What the last check has seen */
+/*@ ghost int file_exists; */
+
+/*@ requires te_fc_rpcs_live(pco) && te_fc_str(filename);
+    assigns te_fc_jump, file_exists, pco->_errno, pco->err_jump,
+            pco->iut_err_jump;
+    ensures file_exists == 1;
+    ensures te_fc_rpcs_strict(pco); */
 static inline void
 file_check_exist(rcf_rpc_server *pco, const char *filename)
 {
+    int access_rc;
+
     RPC_AWAIT_ERROR(pco);
-    if (rpc_access(pco, filename, RPC_F_OK) != 0)
+    access_rc = rpc_access(pco, filename, RPC_F_OK);
+    //@ ghost file_exists = access_rc == 0 ? 1 : 0;
+    if (access_rc != 0)
     {
         if (RPC_ERRNO(pco) != RPC_ENOENT)
             TEST_VERDICT("%s(): Unexpected error %r", __func__, RPC_ERRNO(pco));
@@ -59,11 +71,20 @@ file_check_exist(rcf_rpc_server *pco, const char *filename)
     }
 }
 
+/*@ requires te_fc_rpcs_live(pco) && te_fc_str(filename);
+    assigns te_fc_jump, file_exists, pco->_errno, pco->err_jump,
+            pco->iut_err_jump;
+    ensures file_exists == 0 && pco->_errno == RPC_ENOENT;
+    ensures te_fc_rpcs_strict(pco); */
 static inline void
 file_check_not_exist(rcf_rpc_server *pco, const char *filename)
 {
+    int access_rc;
+
     RPC_AWAIT_ERROR(pco);
-    if (rpc_access(pco, filename, RPC_F_OK) == 0)
+    access_rc = rpc_access(pco, filename, RPC_F_OK);
+    //@ ghost file_exists = access_rc == 0 ? 1 : 0;
+    if (access_rc == 0)
     {
         ERROR_VERDICT("The file still exists");
         TEST_FAIL("File '%s' exists on %s", filename, pco->ta);
@@ -73,6 +94,11 @@ file_check_not_exist(rcf_rpc_server *pco, const char *filename)
         TEST_VERDICT("%s(): Unexpected error %r", __func__, RPC_ERRNO(pco));
 }
 
+/*@ requires valid_read_string(exp_buf) && strlen(exp_buf) < SIZE_MAX;
+    requires valid_read_string(actual_buf) && strlen(actual_buf) < SIZE_MAX;
+    assigns te_fc_jump;
+    ensures strlen(exp_buf) == strlen(actual_buf);
+    ensures te_fc_same_bytes(exp_buf, strlen(exp_buf) + 1, 1, actual_buf); */
 static inline void
 file_compare_and_fail(const char *exp_buf, const char *actual_buf)
 {

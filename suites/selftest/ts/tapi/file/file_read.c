@@ -40,20 +40,25 @@ main(int argc, char **argv)
                  BUFSIZE - 1);
 
     TEST_STEP("Read content from the file on TA");
-    if (tapi_file_read_ta(pco_iut->ta, rfile.ptr, &buf) != 0)
+    rc = tapi_file_read_ta(pco_iut->ta, rfile.ptr, &buf);
+    if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("tapi_file_read_ta() failed");
     }
 
     TEST_STEP("Check data");
     file_compare_and_fail(data, buf);
 
+    /*@ assert objective: strlen(data) == strlen(buf) &&
+          te_fc_same_bytes(data, strlen(data) + 1, 1, buf); */
     TEST_SUCCESS;
 
 cleanup:
 
     RING("Delete the file from TA");
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
+    if (rfile.ptr != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
 
     free(buf);
     free(data);

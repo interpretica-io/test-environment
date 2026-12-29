@@ -35,19 +35,34 @@ main(int argc, char **argv)
     TEST_GET_STRING_PARAM(pattern);
     TEST_GET_UINT_PARAM(length);
 
+    /*@ admit params: length < UINT_MAX; */
+    //@ ghost char symbol = *pattern;
+
     TEST_STEP("Create a local file");
     CHECK_NOT_NULL((fname = tapi_file_create_pattern(length, *pattern)));
     te_string_reserve(&expected, length + 1);
     expected.len = length;
     memset(expected.ptr, *pattern, expected.len);
+    /*@ assert filled: \forall integer i; 0 <= i < length ==>
+          expected.ptr[i] == symbol; */
 
     TEST_STEP("Check the file contents");
     CHECK_RC(te_file_read_string(&inbuf, true, 0, "%s", fname));
 
     if (!te_compare_bufs(expected.ptr, expected.len, 1,
                          inbuf.ptr, inbuf.len, TE_LL_ERROR))
+    {
+        /*@ assert defect: inbuf.len != length ||
+              !(\forall integer i; 0 <= i < length ==>
+                inbuf.ptr[i] == symbol); */
         TEST_VERDICT("Read and written data differ");
+    }
 
+    /*@ assert objective: inbuf.len == length &&
+          (\forall integer i; 0 <= i < length ==>
+           expected.ptr[i] == symbol) &&
+          (\forall integer i; 0 <= i < length ==>
+           inbuf.ptr[i] == expected.ptr[i]); */
     TEST_SUCCESS;
 
 cleanup:

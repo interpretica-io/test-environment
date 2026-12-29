@@ -55,11 +55,13 @@ main(int argc, char **argv)
     TEST_STEP("Check the data");
     unistd_compare_and_fail(data, BUFSIZE, 2, buf, data_size);
 
+    /*@ assert objective: te_fc_same_bytes(data, BUFSIZE, 2, buf); */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile));
+    if (rfile != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile));
 
     free(buf);
     free(data);

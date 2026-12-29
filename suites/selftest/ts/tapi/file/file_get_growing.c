@@ -50,10 +50,17 @@ main(int argc, char **argv)
 
     lfd = mkstemp(local);
     if (lfd < 0)
+    {
+        /*@ assert defect: lfd < 0; */
         TEST_FAIL("mkstemp() failed");
+    }
     close(lfd);
 
     tapi_file_make_name(&small);
+    //@ ghost int rounds = 0;
+    /*@ loop invariant 0 <= i <= 10 && rounds == i;
+        loop assigns i, rounds;
+        loop variant 10 - i; */
     for (i = 0; i < 10; i++)
     {
         char *contents = NULL;
@@ -65,11 +72,16 @@ main(int argc, char **argv)
         CHECK_RC(tapi_file_create_ta(pco_iut->ta, small.ptr, "%s", expected));
         CHECK_RC(tapi_file_read_ta(pco_iut->ta, small.ptr, &contents));
         if (strcmp(contents, expected) != 0)
+        {
+            /*@ assert defect: !te_fc_same_str(contents, &expected[0]); */
             TEST_VERDICT("RCF exchange after the transfer is broken: '%s'",
                          contents);
+        }
+        //@ ghost rounds++;
         free(contents);
     }
 
+    /*@ assert objective: rounds == 10; */
     TEST_SUCCESS;
 
 cleanup:
@@ -80,8 +92,10 @@ cleanup:
     }
     if (factory != NULL)
         tapi_job_factory_destroy(factory);
-    (void)tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", growing.ptr);
-    (void)tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", small.ptr);
+    if (growing.ptr != NULL)
+        (void)tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", growing.ptr);
+    if (small.ptr != NULL)
+        (void)tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", small.ptr);
     unlink(local);
     te_string_free(&growing);
     te_string_free(&small);

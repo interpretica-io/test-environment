@@ -43,19 +43,22 @@ main(int argc, char **argv)
     tapi_file_make_name(&rfile);
     if ((rc = tapi_file_copy_ta(NULL, lfile, pco_iut->ta, rfile.ptr)) != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("rcf_ta_put_file() failed; errno=%r", rc);
     }
 
     TEST_STEP("Check if the file exists on TA");
     file_check_exist(pco_iut, rfile.ptr);
 
+    /*@ assert objective: file_exists == 1; */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
+    if (rfile.ptr != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
 
-    if (unlink(lfile) != 0)
+    if (lfile != NULL && unlink(lfile) != 0)
     {
         ERROR("File '%s' is not deleted", lfile);
     }

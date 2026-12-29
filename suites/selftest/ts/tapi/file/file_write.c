@@ -34,8 +34,10 @@ main(int argc, char **argv)
     TEST_STEP("Write data to a file on TA");
     data = te_make_printable_buf_by_len(BUFSIZE);
     tapi_file_make_name(&rfile);
-    if (tapi_file_create_ta(pco_iut->ta, rfile.ptr, "%s", data) != 0)
+    rc = tapi_file_create_ta(pco_iut->ta, rfile.ptr, "%s", data);
+    if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("tapi_file_create_ta() failed");
     }
 
@@ -47,13 +49,19 @@ main(int argc, char **argv)
     rpc_close(pco_iut, fd);
 
     TEST_STEP("Check data");
-    file_compare_and_fail(data, buf);
+    if (!te_compare_bufs(data, BUFSIZE - 1, 1, buf, BUFSIZE - 1, TE_LL_ERROR))
+    {
+        /*@ assert defect: !te_fc_same_bytes(data, BUFSIZE - 1, 1, buf); */
+        TEST_VERDICT("Buffers do not match");
+    }
 
+    /*@ assert objective: te_fc_same_bytes(data, BUFSIZE - 1, 1, buf); */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
+    if (rfile.ptr != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
 
     free(buf);
     free(data);

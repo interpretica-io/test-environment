@@ -42,7 +42,7 @@ main(int argc, char **argv)
     TEST_GET_STRING_PARAM(template);
     TEST_GET_STRING_PARAM(varname);
     TEST_GET_OPT_STRING_PARAM(value);
-    TEST_GET_OPT_STRING_PARAM(expected);
+    TEST_GET_STRING_PARAM(expected);
     TEST_GET_PCO(pco_iut);
 
     CHECK_RC(te_kvpair_add(&kvpairs, varname, "%s",
@@ -56,6 +56,7 @@ main(int argc, char **argv)
     if (strcmp(expected, remote) != 0)
     {
         ERROR("Expected content: '%s', actual '%s'", expected, remote);
+        /*@ assert defect: !te_fc_same_str(expected, remote); */
         TEST_VERDICT("Unexpected remote expansion");
     }
 
@@ -67,15 +68,22 @@ main(int argc, char **argv)
     if (strcmp(expected, local.ptr) != 0)
     {
         ERROR("Expected content: '%s', actual '%s'", expected, local.ptr);
+        /*@ assert defect: !te_fc_same_str(expected, local.ptr); */
         TEST_VERDICT("Unexpected local expansion");
     }
 
+    /*@ assert objective: te_fc_same_str(expected, remote) &&
+          te_fc_same_str(expected, local.ptr); */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", filename.ptr));
-    CLEANUP_CHECK_RC(te_unlink_fmt("%s/%s", tmpdir, filename.ptr));
+    if (filename.ptr != NULL)
+    {
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s",
+                                                 filename.ptr));
+        CLEANUP_CHECK_RC(te_unlink_fmt("%s/%s", tmpdir, filename.ptr));
+    }
     free(remote);
     te_string_free(&filename);
     te_string_free(&local);
