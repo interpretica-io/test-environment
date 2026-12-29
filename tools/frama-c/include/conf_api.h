@@ -12,6 +12,18 @@
 
 #include "te_framac.h"
 
+/*
+ * The state of the Configurator tree. Every call that may change the tree
+ * changes it to an unknown one, and what is known about the tree is known
+ * about the given state only.
+ */
+extern int te_fc_cfg_state;
+
+/*@ axiomatic te_fc_cfg {
+      predicate te_fc_cfg_local(integer state, integer handle);
+      predicate te_fc_cfg_differs(integer state, char *backup);
+    } */
+
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
     requires val == \null || \valid(val);
     assigns *val;
@@ -197,36 +209,36 @@ extern te_errno cfg_find_pattern_fmt(unsigned int *p_num, cfg_handle **p_set,
                                      const char *ptrn_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
-    assigns \nothing; */
+    assigns te_fc_cfg_state; */
 extern te_errno cfg_set_instance_fmt(cfg_val_type type, const void *val,
                                      const char *oid_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
-    assigns \nothing; */
+    assigns te_fc_cfg_state; */
 extern te_errno cfg_set_instance_local_fmt(cfg_val_type type, const void *val,
                                            const char *oid_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
     requires p_handle == \null || \valid(p_handle);
-    assigns *p_handle; */
+    assigns *p_handle, te_fc_cfg_state; */
 extern te_errno cfg_add_instance_fmt(cfg_handle *p_handle, cfg_val_type type,
                                      const void *val, const char *oid_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
-    assigns \nothing; */
+    assigns te_fc_cfg_state; */
 extern te_errno cfg_del_instance_fmt(bool with_children,
                                      const char *oid_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
-    assigns \nothing; */
+    assigns te_fc_cfg_state; */
 extern te_errno cfg_commit_fmt(const char *oid_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
-    assigns \nothing; */
+    assigns te_fc_cfg_state; */
 extern te_errno cfg_synchronize_fmt(bool subtree, const char *oid_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid);
-    assigns \nothing; */
+    assigns te_fc_cfg_state; */
 extern te_errno cfg_synchronize(const char *oid, bool subtree);
 
 /*@ requires fmt_not_null: te_fc_str(id_fmt);
@@ -234,5 +246,52 @@ extern te_errno cfg_synchronize(const char *oid, bool subtree);
 extern te_errno cfg_tree_print(const char *filename,
                                const unsigned int log_lvl,
                                const char *id_fmt, ...);
+
+/*@ requires fmt_not_null: te_fc_str(oid_fmt);
+    requires p_handle == \null || \valid(p_handle);
+    assigns *p_handle, te_fc_cfg_state; */
+extern te_errno cfg_add_instance_local_fmt(cfg_handle *p_handle,
+                                           cfg_val_type type, const void *val,
+                                           const char *oid_fmt, ...);
+
+/*@ assigns te_fc_cfg_state; */
+extern te_errno cfg_del_instance(cfg_handle handle, bool with_children);
+
+/*@ requires \valid(local);
+    assigns *local;
+    ensures \result == 0 ==>
+      (*local <==> te_fc_cfg_local(te_fc_cfg_state, handle));
+    ensures \result != 0 ==> *local == \old(*local); */
+extern te_errno cfg_instance_is_local(cfg_handle handle, bool *local);
+
+/*@ requires \valid(name);
+    assigns *name;
+    ensures \result != 0 ==> *name == \null;
+    ensures \result == 0 ==> te_fc_result_str(*name); */
+extern te_errno cfg_create_backup(char **name);
+
+/*
+ * A failure may also mean that there is no backup, or that it cannot be
+ * compared, so only success says something about the tree.
+ */
+/*@ requires te_fc_str(name);
+    assigns \nothing;
+    ensures \result == 0 ==> !te_fc_cfg_differs(te_fc_cfg_state, name); */
+extern te_errno cfg_verify_backup(const char *name);
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_cfg_state; */
+extern te_errno cfg_restore_backup(const char *name);
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_cfg_state; */
+extern te_errno cfg_restore_backup_nohistory(const char *name);
+
+/*@ requires \valid(name);
+    requires no_backup: te_fc_str(*name);
+    assigns *name;
+    ensures \result == 0 ==> *name == \null;
+    ensures \result != 0 ==> *name == \old(*name); */
+extern te_errno cfg_release_backup(char **name);
 
 #endif /* !__TE_FC_CONF_API_H__ */

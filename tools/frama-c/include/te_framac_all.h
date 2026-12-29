@@ -30,6 +30,7 @@
 #include "tapi_jmp.h"
 #include "tapi_test_log.h"
 #include "conf_api.h"
+#include "tapi_cfg.h"
 #include "te_rpc_errno.h"
 #include "rcf_rpc.h"
 #include "tapi_rpc_unistd.h"

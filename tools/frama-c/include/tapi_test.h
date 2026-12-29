@@ -32,6 +32,11 @@ extern void te_fc_test_start(void);
     assigns \nothing; */
 extern void te_fc_test_end(int result);
 
+/* Without it WP forgets all it knows after VSLEEP() and the like */
+/*@ assigns \nothing;
+    ensures \result < TE_MAX_SCALE; */
+static inline unsigned int test_sleep_scale(void);
+
 /* argc and argv are not shifted: the parameters do not depend on them */
 #undef TEST_START
 #define TEST_START \

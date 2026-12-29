@@ -43,6 +43,18 @@
 #define TE_FC_LIVE      1   /**< Is to be released by the test */
 #define TE_FC_LINGERS   2   /**< Release was tried and failed */
 
+/*
+ * Error number without the module. There is no overflow in annotations, so
+ * the macro would mean something else there: use te_fc_error() instead.
+ */
+/*@ logic integer te_fc_error(integer rc) = rc % 0x1000000; */
+
+/*@ assigns \nothing;
+    ensures \result == te_fc_error(rc); */
+extern te_errno te_fc_get_error(te_errno rc);
+#undef TE_RC_GET_ERROR
+#define TE_RC_GET_ERROR(rc_) te_fc_get_error(rc_)
+
 /** Not zero after a call which in reality jumps to the cleanup */
 extern int te_fc_jump;
 

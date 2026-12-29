@@ -37,6 +37,21 @@ extern void *te_make_buf(size_t min, size_t max, size_t *p_len);
     ensures \valid((char *)\result + (0 .. len - 1)); */
 extern void *te_make_buf_by_len(size_t len);
 
+/*
+ * It is not NULL only if the specification is correct, what is not checked
+ * here: tests do not check for NULL
+ */
+/*@ requires min <= max;
+    requires te_fc_str(spec);
+    requires p_len == \null || \valid(p_len);
+    assigns *p_len;
+    ensures \result != \null;
+    ensures p_len != \null ==> min <= *p_len <= max &&
+      \valid((char *)\result + (0 .. *p_len - 1));
+    ensures \valid((char *)\result + (0 .. min - 1)); */
+extern void *te_make_spec_buf(size_t min, size_t max, size_t *p_len,
+                              const char *spec);
+
 /*@ assigns \nothing;
     ensures \result <==>
       actual_len == n_copies * exp_len &&

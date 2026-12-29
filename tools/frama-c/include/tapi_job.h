@@ -89,6 +89,28 @@ extern te_errno tapi_job_create(tapi_job_factory_t *factory,
                                 const char **env,
                                 tapi_job_t **job);
 
+/*@ requires factory_not_released: te_fc_factory_usable(factory);
+    requires identifier != \null;
+    requires \valid(job);
+    requires te_fc_room(te_fc_jobs_num);
+    assigns *job,
+            te_fc_jobs_owed,
+            te_fc_jobs_num,
+            te_fc_jobs[te_fc_jobs_num].te_fc_state,
+            te_fc_jobs[te_fc_jobs_num].te_fc_factory;
+    ensures failed: \result != 0 ==>
+      *job == \old(*job) &&
+      te_fc_jobs_num == \old(te_fc_jobs_num) &&
+      te_fc_jobs_owed == \old(te_fc_jobs_owed);
+    ensures created: \result == 0 ==>
+      *job == &te_fc_jobs[\old(te_fc_jobs_num)] &&
+      te_fc_jobs_num == \old(te_fc_jobs_num) + 1 &&
+      te_fc_jobs_owed == \old(te_fc_jobs_owed) + 1 &&
+      te_fc_jobs[\old(te_fc_jobs_num)].te_fc_state == TE_FC_LIVE &&
+      te_fc_jobs[\old(te_fc_jobs_num)].te_fc_factory == factory; */
+extern te_errno tapi_job_recreate(tapi_job_factory_t *factory,
+                                  const void *identifier, tapi_job_t **job);
+
 /*@ requires \valid_read(desc);
     requires \valid(desc->job_loc);
     requires job_not_set: *desc->job_loc == \null;
