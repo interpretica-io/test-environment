@@ -9,6 +9,10 @@
             <value>{{{'pco_iut':IUT}}}</value>
         </var>
         <run>
+            <script name="file_get_growing"/>
+            <arg name="env" ref="env" />
+        </run>
+        <run>
             <script name="file_create_delete"/>
             <arg name="env" ref="env" />
         </run>
