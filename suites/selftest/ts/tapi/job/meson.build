@@ -5,6 +5,7 @@ tests = [
     'cfg_basic_operations',
     'epilogue',
     'prologue',
+    'stop_at_exit',
 ]
 
 foreach test : tests

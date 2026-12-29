@@ -21,6 +21,10 @@
         </run>
 
         <run>
+            <script name="stop_at_exit"/>
+        </run>
+
+        <run>
             <package name="filters"/>
         </run>
     </session>
