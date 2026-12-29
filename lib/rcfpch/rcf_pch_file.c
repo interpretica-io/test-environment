@@ -156,19 +156,35 @@ rcf_pch_file(struct rcf_comm_connection *conn, char *cbuf, size_t buflen,
             rc = TE_RC(TE_RCF_PCH, TE_E2BIG);
             goto reject;
         }
+        /*
+         * Exactly the announced size goes out: a file that grows meanwhile
+         * (a log being written) sent its new bytes too, and the extra data
+         * desynchronised the RCF stream; one that shrinks is padded with
+         * zeros for the same reason.
+         */
         RCF_CH_LOCK;
         rc = rcf_comm_agent_reply(conn, cbuf, strlen(cbuf) + 1);
-        while ((rc == 0) && ((len = read(fd, cbuf, buflen)) > 0))
+        while (rc == 0 && stat_buf.st_size > 0 &&
+               (len = read(fd, cbuf,
+                           MIN((off_t)buflen, stat_buf.st_size))) > 0)
         {
             stat_buf.st_size -= len;
             rc = rcf_comm_agent_reply(conn, cbuf, len);
         }
+        if (rc == 0 && stat_buf.st_size > 0)
+        {
+            ERROR("File '%s' became shorter while it was read: %lld bytes "
+                  "sent as zeros", filename, (long long)stat_buf.st_size);
+            memset(cbuf, 0, buflen);
+            while (rc == 0 && stat_buf.st_size > 0)
+            {
+                len = MIN((off_t)buflen, stat_buf.st_size);
+                stat_buf.st_size -= len;
+                rc = rcf_comm_agent_reply(conn, cbuf, len);
+            }
+        }
         RCF_CH_UNLOCK;
         close(fd);
-        if ((rc == 0) && (stat_buf.st_size != 0))
-        {
-            ERROR("Failed to read file '%s'", filename);
-        }
         EXIT("%r", rc);
         return rc;
     }

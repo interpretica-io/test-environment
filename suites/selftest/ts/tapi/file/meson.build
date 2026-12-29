@@ -7,6 +7,7 @@ tests = [
     'file_create_pattern',
     'file_expand',
     'file_get',
+    'file_get_growing',
     'file_put',
     'file_read',
     'file_resolve',
