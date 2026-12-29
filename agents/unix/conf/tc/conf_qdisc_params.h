@@ -11,6 +11,7 @@
 #define __TE_AGENTS_UNIX_CONF_CONF_QDISC_PARAMS_H_
 
 #include "te_errno.h"
+#include <stdint.h>
 
 /**
  * 'set' method implementation for TC qdisc netem/tbf
@@ -101,6 +102,28 @@ extern te_errno conf_qdisc_param_list(unsigned int gid, const char *oid,
  * Free TC qdisc tbf parameters objects
  */
 extern void conf_qdisc_tbf_params_free(void);
+
+/**
+ * Forget the TBF parameters kept for an interface (its qdisc changes kind).
+ *
+ * @param ifname    interface name
+ */
+extern void conf_qdisc_tbf_params_forget(const char *ifname);
+
+/**
+ * netem's rate on an interface (parameter "rate", bytes per second).
+ *
+ * @param ifname    interface name
+ * @return the rate, @c 0 when none is set
+ */
+extern uint64_t conf_qdisc_netem_rate_get(const char *ifname);
+
+/**
+ * Forget netem's rate on an interface.
+ *
+ * @param ifname    interface name
+ */
+extern void conf_qdisc_netem_rate_forget(const char *ifname);
 
 /**
  * Free TC qdisc clsact parameters objects.

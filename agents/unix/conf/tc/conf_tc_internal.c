@@ -9,6 +9,9 @@
 
 #define TE_LGR_USER     "Unix Conf"
 
+#include <string.h>
+#include <stdint.h>
+
 #include "te_queue.h"
 #include "te_config.h"
 #include "te_alloc.h"
@@ -21,6 +24,9 @@
 #include <netlink/errno.h>
 #include <netlink/route/link.h>
 #include <netlink/route/qdisc.h>
+#include <netlink/msg.h>
+#include <netlink/attr.h>
+#include <linux/pkt_sched.h>
 
 static struct nl_sock *netlink_socket = NULL;
 
@@ -202,6 +208,44 @@ conf_tc_internal_get_qdisc(const char *if_name)
 
 /* See the description in conf_tc_internal.h */
 te_errno
+conf_tc_internal_qdisc_reset(const char *if_name)
+{
+    int if_index = conf_net_if_wrapper_if_nametoindex(if_name);
+    struct rtnl_qdisc *qdisc;
+    qdisc_context_node *qdisc_ctx = NULL;
+
+    qdisc = conf_tc_internal_get_qdisc(if_name);
+    if (qdisc != NULL && rtnl_tc_get_handle(TC_CAST(qdisc)) != 0)
+    {
+        te_errno rc = conf_tc_internal_qdisc_disable(if_name);
+
+        if (rc != 0)
+            return rc;
+    }
+
+    if ((qdisc = rtnl_qdisc_alloc()) == NULL)
+        return TE_RC(TE_TA_UNIX, TE_ENOMEM);
+    rtnl_tc_set_ifindex(TC_CAST(qdisc), if_index);
+
+    SLIST_FOREACH(qdisc_ctx, &qdiscs, links)
+    {
+        if (rtnl_tc_get_ifindex(TC_CAST(qdisc_ctx->qdisc)) == if_index)
+        {
+            rtnl_qdisc_put(qdisc_ctx->qdisc);
+            qdisc_ctx->qdisc = qdisc;
+            return 0;
+        }
+    }
+
+    qdisc_ctx = TE_ALLOC(sizeof(*qdisc_ctx));
+    qdisc_ctx->qdisc = qdisc;
+    qdisc_ctx->id = ++last_id;
+    SLIST_INSERT_HEAD(&qdiscs, qdisc_ctx, links);
+    return 0;
+}
+
+/* See the description in conf_tc_internal.h */
+te_errno
 conf_tc_internal_nl_error2te_errno(int nl_error)
 {
     /* libnl function return negative error */
@@ -222,6 +266,50 @@ conf_tc_internal_nl_error2te_errno(int nl_error)
     }
 }
 
+/*
+ * Put netem's rate into a request libnl built: TCA_OPTIONS of netem is
+ * the last attribute (struct tc_netem_qopt and the nested TCA_NETEM_*),
+ * so the attributes are appended and TCA_OPTIONS made longer.
+ */
+static int
+netem_msg_add_rate(struct nl_msg *msg, uint64_t rate)
+{
+    struct nlmsghdr *nlh = nlmsg_hdr(msg);
+    struct nlattr *attr;
+    struct nlattr *opts = NULL;
+    struct tc_netem_rate r;
+    size_t off;
+    uint32_t before;
+    int rem;
+
+    nla_for_each_attr(attr, nlmsg_attrdata(nlh, sizeof(struct tcmsg)),
+                      nlmsg_attrlen(nlh, sizeof(struct tcmsg)), rem)
+    {
+        if (nla_type(attr) == TCA_OPTIONS)
+            opts = attr;
+    }
+    if (opts == NULL ||
+        (char *)opts + NLA_ALIGN(opts->nla_len) != (char *)nlmsg_tail(nlh))
+    {
+        ERROR("netem request has no TCA_OPTIONS at its end: no rate");
+        return -NLE_INVAL;
+    }
+
+    off = (char *)opts - (char *)nlh;
+    before = nlh->nlmsg_len;
+    memset(&r, 0, sizeof(r));
+    r.rate = rate >= UINT32_MAX ? UINT32_MAX : (uint32_t)rate;
+    if (nla_put(msg, TCA_NETEM_RATE, sizeof(r), &r) < 0)
+        return -NLE_NOMEM;
+    if (rate >= UINT32_MAX && nla_put_u64(msg, TCA_NETEM_RATE64, rate) < 0)
+        return -NLE_NOMEM;
+
+    nlh = nlmsg_hdr(msg);
+    opts = (struct nlattr *)((char *)nlh + off);
+    opts->nla_len += nlh->nlmsg_len - before;
+    return 0;
+}
+
 /* See the description in conf_tc_internal.h */
 te_errno
 conf_tc_internal_qdisc_enable(const char *if_name)
@@ -231,6 +319,13 @@ conf_tc_internal_qdisc_enable(const char *if_name)
 
     if ((qdisc = conf_tc_internal_get_qdisc(if_name)) == NULL)
         return TE_RC(TE_TA_UNIX, TE_ENOENT);
+
+    /* Rollback may enable a qdisc whose kind is already gone */
+    if (rtnl_tc_get_kind(TC_CAST(qdisc)) == NULL)
+    {
+        WARN("Cannot enable a qdisc without a kind on %s", if_name);
+        return TE_RC(TE_TA_UNIX, TE_ENOENT);
+    }
 
     if (strcmp(rtnl_tc_get_kind(TC_CAST(qdisc)), "clsact") == 0)
     {
@@ -249,8 +344,25 @@ conf_tc_internal_qdisc_enable(const char *if_name)
         rtnl_tc_set_parent(TC_CAST(qdisc), TC_H_ROOT);
     }
 
-    rc = rtnl_qdisc_add(conf_tc_internal_get_sock(), qdisc,
-                        NLM_F_CREATE | NLM_F_REPLACE);
+    if (strcmp(rtnl_tc_get_kind(TC_CAST(qdisc)), "netem") == 0 &&
+        conf_qdisc_netem_rate_get(if_name) != 0)
+    {
+        struct nl_msg *msg = NULL;
+
+        rc = rtnl_qdisc_build_add_request(qdisc, NLM_F_CREATE | NLM_F_REPLACE,
+                                          &msg);
+        if (rc == 0)
+            rc = netem_msg_add_rate(msg, conf_qdisc_netem_rate_get(if_name));
+        if (rc == 0)
+            rc = nl_send_sync(conf_tc_internal_get_sock(), msg);
+        else
+            nlmsg_free(msg);
+    }
+    else
+    {
+        rc = rtnl_qdisc_add(conf_tc_internal_get_sock(), qdisc,
+                            NLM_F_CREATE | NLM_F_REPLACE);
+    }
 
     return conf_tc_internal_nl_error2te_errno(rc);
 }
@@ -264,6 +376,14 @@ conf_tc_internal_qdisc_disable(const char *if_name)
 
     if ((qdisc = conf_tc_internal_get_qdisc(if_name)) == NULL)
         return TE_RC(TE_TA_UNIX, TE_ENOENT);
+
+    /*
+     * Nothing was enabled since the last reset. Configurator may disable
+     * a qdisc twice on rollback, and libnl aborts the agent when asked to
+     * delete a qdisc without a parent.
+     */
+    if (rtnl_tc_get_parent(TC_CAST(qdisc)) == 0)
+        return 0;
 
     rtnl_tc_set_handle(TC_CAST(qdisc), 0);
     rc = rtnl_qdisc_delete(conf_tc_internal_get_sock(), qdisc);

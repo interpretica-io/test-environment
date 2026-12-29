@@ -5,6 +5,8 @@
  * Copyright (C) 2004-2022 OKTET Labs Ltd. All rights reserved.
  */
 
+#include <inttypes.h>
+
 #include "te_str.h"
 #include "te_stdint.h"
 #include "rcf_api.h"
@@ -48,6 +50,26 @@ to_integer(const char *string_value, uint32_t *integer)
         return rc;
 
     *integer = (uint32_t) result;
+    return 0;
+}
+
+static te_errno
+from_u64(uint64_t integer, char *string_value)
+{
+    snprintf(string_value, RCF_MAX_VAL, "%" PRIu64, integer);
+    return 0;
+}
+
+static te_errno
+to_u64(const char *string_value, uint64_t *integer)
+{
+    te_errno rc;
+    uintmax_t result;
+
+    if ((rc = te_strtoumax(string_value, 10, &result)) != 0)
+        return rc;
+
+    *integer = (uint64_t)result;
     return 0;
 }
 
@@ -131,3 +153,4 @@ RW(reorder_probability,    double,   from_percent, to_percent)
 RW(reorder_correlation,    double,   from_percent, to_percent)
 RW(corruption_probability, double,   from_percent, to_percent)
 RW(corruption_correlation, double,   from_percent, to_percent)
+RW(rate,                   uint64_t, from_u64,     to_u64)

@@ -52,6 +52,16 @@ extern struct rtnl_qdisc *conf_tc_internal_try_get_qdisc(const char *if_name);
 extern struct rtnl_qdisc *conf_tc_internal_get_qdisc(const char *if_name);
 
 /**
+ * Forget the qdisc of an interface: the next one starts empty (a new
+ * kind with no parameters of the old one). If the qdisc is enabled, it
+ * is removed from the kernel first.
+ *
+ * @param if_name   interface name
+ * @return TE error
+ */
+extern te_errno conf_tc_internal_qdisc_reset(const char *if_name);
+
+/**
  * Convert libnl error to TE error
  * @note in case unknown error - function print WARN with interpretation
  * of libnl error and return TE_EUNKNOWN

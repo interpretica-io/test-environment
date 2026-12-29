@@ -90,12 +90,30 @@ tapi_cfg_qdisc_set_kind(const char *ta, const char *if_name,
                         tapi_cfg_qdisc_kind_t kind)
 {
     te_errno rc;
+    bool enabled = false;
+    tapi_cfg_qdisc_kind_t old_kind;
     const char * kind_str = tapi_cfg_qdisc_kind2str(kind);
 
     if (kind_str == NULL)
     {
         ERROR("Unknown kind='%d'", kind);
         return TE_EINVAL;
+    }
+
+    /*
+     * A qdisc of another kind starts disabled on the agent. Disable the
+     * old one explicitly, or Configurator would still have it as enabled
+     * and the next enable would be skipped.
+     */
+    if ((rc = tapi_cfg_qdisc_get_enabled(ta, if_name, &enabled)) != 0)
+        return rc;
+    if (enabled)
+    {
+        if ((rc = tapi_cfg_qdisc_get_kind(ta, if_name, &old_kind)) != 0)
+            return rc;
+        if (old_kind != kind &&
+            (rc = tapi_cfg_qdisc_set_enabled(ta, if_name, false)) != 0)
+            return rc;
     }
 
     rc = cfg_set_instance_fmt(CFG_VAL(STRING, kind_str),
