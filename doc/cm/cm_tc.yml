@@ -92,6 +92,8 @@
                                           [0.00 - 100.00]%
                 corruption_correlation  - Corruption correlation probability
                                           [0.00 - 100.00]%
+                rate                    - Rate limit in bytes per second
+                                          (0 - no limit)
                 Available parameters if kind is "tbf":
                 rate                    - Rate of TBF qdisc in bytes per second
                 bucket                  - Size of the bucket in bytes

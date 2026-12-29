@@ -41,6 +41,7 @@ conf_qdisc_enabled_set(unsigned int gid, const char *oid,
          * starts empty again, as it is listed.
          */
         conf_qdisc_tbf_params_forget(if_name);
+        conf_qdisc_netem_rate_forget(if_name);
         (void)conf_tc_internal_qdisc_reset(if_name);
         return rc;
     }
@@ -138,6 +139,7 @@ conf_qdisc_kind_set(unsigned int gid, const char *oid,
     if (*value == '\0')
     {
         conf_qdisc_tbf_params_forget(if_name);
+        conf_qdisc_netem_rate_forget(if_name);
         return conf_tc_internal_qdisc_reset(if_name);
     }
     if (kind != NULL && *kind != '\0' && strcmp(kind, value) != 0)
@@ -145,6 +147,7 @@ conf_qdisc_kind_set(unsigned int gid, const char *oid,
         te_errno te_rc;
 
         conf_qdisc_tbf_params_forget(if_name);
+        conf_qdisc_netem_rate_forget(if_name);
         if ((te_rc = conf_tc_internal_qdisc_reset(if_name)) != 0)
             return te_rc;
         if ((qdisc = conf_tc_internal_get_qdisc(if_name)) == NULL)

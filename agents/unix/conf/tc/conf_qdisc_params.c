@@ -24,6 +24,7 @@
 
 #include <netlink/route/qdisc/netem.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <stdlib.h>
 #include <netlink/route/qdisc/tbf.h>
 
@@ -96,6 +97,80 @@ typedef struct tbf_params {
 } tbf_params;
 
 static LIST_HEAD(, tbf_params) tbf_params_h = LIST_HEAD_INITIALIZER(tbf_params_h);
+
+/*
+ * netem's own rate (bytes per second): libnl has no API for it, so it is
+ * kept here and put into the request when the qdisc is enabled
+ * (conf_tc_internal_qdisc_enable()). A kernel without sch_tbf still has a
+ * rate limit this way.
+ */
+typedef struct netem_rate {
+    LIST_ENTRY(netem_rate) next;
+
+    char ifname[RCF_MAX_VAL];
+    uint64_t rate;
+} netem_rate;
+
+static LIST_HEAD(, netem_rate) netem_rate_h = LIST_HEAD_INITIALIZER(netem_rate_h);
+
+static netem_rate *
+netem_rate_find(const char *ifname)
+{
+    netem_rate *p;
+
+    LIST_FOREACH(p, &netem_rate_h, next)
+    {
+        if (strcmp(ifname, p->ifname) == 0)
+            return p;
+    }
+    return NULL;
+}
+
+/* See the description in conf_qdisc_params.h */
+uint64_t
+conf_qdisc_netem_rate_get(const char *ifname)
+{
+    netem_rate *p = netem_rate_find(ifname);
+
+    return p == NULL ? 0 : p->rate;
+}
+
+/* See the description in conf_qdisc_params.h */
+void
+conf_qdisc_netem_rate_forget(const char *ifname)
+{
+    netem_rate *p = netem_rate_find(ifname);
+
+    if (p != NULL)
+    {
+        LIST_REMOVE(p, next);
+        free(p);
+    }
+}
+
+static te_errno
+netem_rate_set(const char *ifname, const char *value)
+{
+    netem_rate *p = netem_rate_find(ifname);
+    uintmax_t rate;
+    te_errno rc;
+
+    if ((rc = te_strtoumax(value, 10, &rate)) != 0)
+        return TE_RC(TE_TA_UNIX, rc);
+    if (rate == 0)
+    {
+        conf_qdisc_netem_rate_forget(ifname);
+        return 0;
+    }
+    if (p == NULL)
+    {
+        p = TE_ALLOC(sizeof(*p));
+        TE_STRLCPY(p->ifname, ifname, sizeof(p->ifname));
+        LIST_INSERT_HEAD(&netem_rate_h, p, next);
+    }
+    p->rate = rate;
+    return 0;
+}
 
 typedef int (*tbf_getter)(struct tbf_params *, struct rtnl_qdisc *);
 typedef void (*tbf_setter)(struct tbf_params *, struct rtnl_qdisc *, int);
@@ -846,6 +921,9 @@ conf_qdisc_param_set(unsigned int gid, const char *oid,
     {
         case CONF_QDISC_NETEM:
         {
+            if (strcmp(param, "rate") == 0)
+                return netem_apply_if_enabled(if_name,
+                                              netem_rate_set(if_name, value));
             for (i = 0; i < TE_ARRAY_LEN(netem_params); i++)
             {
                 if (strcmp(netem_params[i].name, param) != 0)
@@ -917,6 +995,9 @@ conf_qdisc_param_add(unsigned int gid, const char *oid,
     switch (qdisc_kind)
     {
         case CONF_QDISC_NETEM:
+            if (strcmp(param, "rate") == 0)
+                return netem_apply_if_enabled(if_name,
+                                              netem_rate_set(if_name, value));
             for (i = 0; i < TE_ARRAY_LEN(netem_params); i++)
             {
                 if (strcmp(netem_params[i].name, param) != 0)
@@ -999,6 +1080,12 @@ conf_qdisc_param_get(unsigned int gid, const char *oid,
     {
         case CONF_QDISC_NETEM:
         {
+            if (strcmp(param, "rate") == 0)
+            {
+                snprintf(value, RCF_MAX_VAL, "%" PRIu64,
+                         conf_qdisc_netem_rate_get(if_name));
+                return 0;
+            }
             for (i = 0; i < TE_ARRAY_LEN(netem_params); i++)
             {
                 if (strcmp(netem_params[i].name, param) != 0)
@@ -1074,6 +1161,11 @@ conf_qdisc_param_del(unsigned int gid, const char *oid,
              * to stay in the agent's qdisc, so a loss a test set and
              * Configurator rolled back went on into the next tests.
              */
+            if (strcmp(param, "rate") == 0)
+            {
+                conf_qdisc_netem_rate_forget(if_name);
+                return netem_apply_if_enabled(if_name, 0);
+            }
             for (i = 0; i < TE_ARRAY_LEN(netem_params); i++)
             {
                 if (strcmp(netem_params[i].name, param) != 0)
@@ -1146,6 +1238,8 @@ conf_qdisc_param_list(unsigned int gid, const char *oid,
 
                 te_string_append(&list_out, "%s ", netem_params[i].name);
             }
+            if (conf_qdisc_netem_rate_get(if_name) != 0)
+                te_string_append(&list_out, "rate ");
             break;
 
         case CONF_QDISC_TBF:
@@ -1183,6 +1277,15 @@ conf_qdisc_tbf_params_forget(const char *ifname)
 void
 conf_qdisc_tbf_params_free(void)
 {
+    netem_rate *rate;
+    netem_rate *rate_tmp;
+
+    LIST_FOREACH_SAFE(rate, &netem_rate_h, next, rate_tmp)
+    {
+        LIST_REMOVE(rate, next);
+        free(rate);
+    }
+
     struct tbf_params *params;
     struct tbf_params *tmp;
 
