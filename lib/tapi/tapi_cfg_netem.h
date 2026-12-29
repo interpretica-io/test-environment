@@ -361,6 +361,30 @@ extern te_errno tapi_cfg_netem_set_corruption_correlation(
 extern te_errno tapi_cfg_netem_get_corruption_correlation(
     const char *ta, const char *if_name, double *corruption_correlation);
 
+/**
+ * Set netem's own rate limit on interface (no tbf needed).
+ *
+ * @param ta        Test Agent
+ * @param if_name   Interface name
+ * @param rate      Rate in bytes per second, @c 0 for none
+ *
+ * @return Status code
+ */
+extern te_errno tapi_cfg_netem_set_rate(
+    const char *ta, const char *if_name, uint64_t rate);
+
+/**
+ * Get netem's own rate limit on interface
+ *
+ * @param[in]  ta        Test Agent
+ * @param[in]  if_name   Interface name
+ * @param[out] rate      Rate in bytes per second, @c 0 for none
+ *
+ * @return Status code
+ */
+extern te_errno tapi_cfg_netem_get_rate(
+    const char *ta, const char *if_name, uint64_t *rate);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
