@@ -59,6 +59,8 @@ main(int argc, char **argv)
     TEST_GET_UINT_PARAM(block_size);
     TEST_GET_BOOL_PARAM(binary_needle);
 
+    /*@ admit params: minlen <= maxlen; */
+
     TEST_STEP("Initialize factory");
     CHECK_RC(tapi_job_factory_rpc_create(pco_iut, &factory));
 
@@ -89,7 +91,7 @@ main(int argc, char **argv)
     needle = te_make_spec_buf(minlen, maxlen, &needle_len,
                               binary_needle ?
                               NEEDLE_PFX "([^>])" NEEDLE_SFX :
-                              NEEDLE_PFX  "([^`\0>])" NEEDLE_PFX);
+                              NEEDLE_PFX  "([^`\0>])" NEEDLE_SFX);
 
     CHECK_RC(tapi_file_create_by_spec_ta(
                  pco_iut->ta, rfile.ptr,
@@ -123,14 +125,23 @@ main(int argc, char **argv)
     if (!te_compare_bufs(needle, needle_len, 1, matched.ptr, matched.len,
                          TE_LL_ERROR))
     {
+        /*@ assert defect: matched.len != needle_len ||
+              !te_fc_same_bytes(needle, needle_len, 1, matched.ptr); */
         TEST_VERDICT("Invalid matched string");
     }
 
     CHECK_RC(tapi_job_wait(dd_job, -1, &status));
 
     if (status.type != TAPI_JOB_STATUS_EXITED || status.value != 0)
+    {
+        /*@ assert defect: status.type != TAPI_JOB_STATUS_EXITED ||
+              status.value != 0; */
         TEST_VERDICT("The script did not terminate correctly");
+    }
 
+    /*@ assert objective: matched.len == needle_len &&
+          te_fc_same_bytes(needle, needle_len, 1, matched.ptr) &&
+          status.type == TAPI_JOB_STATUS_EXITED && status.value == 0; */
     TEST_SUCCESS;
 
 cleanup:
