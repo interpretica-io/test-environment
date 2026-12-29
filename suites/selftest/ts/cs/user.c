@@ -42,6 +42,7 @@ main(int argc, char **argv)
     rcf_rpc_server *pco_iut = NULL;
     int uid;
     bool added = false;
+    bool exists = false;
     te_errno status = 0;
 
     TEST_START;
@@ -50,26 +51,40 @@ main(int argc, char **argv)
     TEST_GET_PCO(pco_iut);
 
     CHECK_RC(tapi_cfg_add_new_user(pco_iut->ta, uid));
+    exists = true;
     status = tapi_cfg_add_new_user(pco_iut->ta, uid);
     if (TE_RC_GET_ERROR(status) != TE_EEXIST)
     {
+        /*@ assert defect: te_fc_error(status) != TE_EEXIST; */
         TEST_VERDICT("Unexpected result attempting "
                      "to add a user twice: %r", status);
     }
 
     CHECK_RC(tapi_cfg_add_user_if_needed(pco_iut->ta, uid, &added));
     if (added)
+    {
+        /*@ assert defect: added; */
         TEST_VERDICT("Existing user reported as newly added");
+    }
+    //@ ghost bool first = added;
     CHECK_RC(tapi_cfg_del_user(pco_iut->ta, uid));
+    exists = false;
     CHECK_RC(tapi_cfg_add_user_if_needed(pco_iut->ta, uid, &added));
+    exists = true;
     if (!added)
+    {
+        /*@ assert defect: !added; */
         TEST_VERDICT("Newly added user reported as existing");
+    }
 
+    /*@ assert objective: te_fc_error(status) == TE_EEXIST &&
+          !first && added; */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(tapi_cfg_del_user(pco_iut->ta, uid));
+    if (exists)
+        CLEANUP_CHECK_RC(tapi_cfg_del_user(pco_iut->ta, uid));
 
     TEST_END;
 }

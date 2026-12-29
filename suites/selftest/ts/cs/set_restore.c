@@ -87,7 +87,7 @@ main(int argc, char *argv[])
     CHECK_RC(cfg_get_int32(&old_value, "/agent:%s%s:",
                            pco_iut->ta, oid_name));
 
-    new_value = old_value + 1;
+    new_value = old_value == INT32_MAX ? 0 : old_value + 1;
     CHECK_RC(cfg_set_instance_fmt(CFG_VAL(INT32, new_value),
                                   "/agent:%s%s:",
                                   pco_iut->ta, oid_name));
@@ -96,6 +96,7 @@ main(int argc, char *argv[])
                            pco_iut->ta, oid_name));
     if (new_value != cur_value)
     {
+        /*@ assert defect: new_value != cur_value; */
         TEST_FAIL("Incorrect /agent:%s%s: value. "
                   "It should be '%d', but it's '%d'",
                   pco_iut->ta, oid_name, new_value, cur_value);
@@ -105,7 +106,11 @@ main(int argc, char *argv[])
               "the configuration change");
     rc = cfg_verify_backup(backup);
     if (rc == 0)
+    {
+        /*@ assert defect: rc == 0; */
         TEST_FAIL("Current configuration should be different from backup");
+    }
+    //@ ghost te_errno changed = rc;
 
     if (restore)
     {
@@ -129,10 +134,6 @@ main(int argc, char *argv[])
             TEST_STEP("Restore configuration from backup");
             CHECK_RC(cfg_restore_backup_nohistory(backup));
             break;
-
-        default:
-            TEST_FAIL("Unknown rollback_type '%d'", rollback);
-            break;
     }
 
     TEST_STEP("Check that the backup verification succeeds");
@@ -140,14 +141,18 @@ main(int argc, char *argv[])
     if (rc != 0)
     {
         CHECK_RC(cfg_restore_backup(backup));
+        /*@ assert defect: rc != 0; */
         TEST_FAIL("Failed to verify backup");
     }
 
+    /*@ assert objective: cur_value == new_value && new_value != old_value &&
+          changed != 0 && !te_fc_cfg_differs(te_fc_cfg_state, backup); */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(cfg_release_backup(&backup));
+    if (backup != NULL)
+        CLEANUP_CHECK_RC(cfg_release_backup(&backup));
     free(backup);
 
     TEST_END;

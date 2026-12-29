@@ -30,8 +30,8 @@ main(int argc, char **argv)
 {
     const char *ta = "Agt_A";
     const char *job_name = "date_job";
-    tapi_job_factory_t *factory;
-    tapi_job_t *job;
+    tapi_job_factory_t *factory = NULL;
+    tapi_job_t *job = NULL;
 
     int autorestart_timeout_s = 3;
 

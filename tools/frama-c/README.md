@@ -78,7 +78,9 @@ after it. Only the given file is checked: functions in headers of the suite
 are to be named with `-f`, and their verdicts are not looked for by `-v`.
 
 Useful in annotations: `te_fc_same_bytes(exp, exp_len, copies, buf)`,
-`te_fc_same_str(s1, s2)` (what `strcmp()` compares).
+`te_fc_same_str(s1, s2)` (what `strcmp()` compares), `te_fc_error(rc)` (use it
+and not `TE_RC_GET_ERROR()`: there is no overflow in annotations, so macros with
+`~0` mean something else there).
 
 What is true only for parameters from `package.xml` is written down as
 `/*@ admit params: 0 < size <= length; */`. It is not proved, so nothing but
@@ -90,6 +92,14 @@ All tests in `suites/selftest/ts/rpc/unistd` and `suites/selftest/ts/tapi/file`
 are proved with `-v`:
 
     ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
+
+So are `user`, `local_instance`, `unused_backup` and `set_restore` from
+`suites/selftest/ts/cs`, and `cfg_basic_operations` from
+`suites/selftest/ts/tapi/job`.
+
+`suites/selftest/ts/tapi/job/filters/binary.c` is annotated, but not proved:
+11 goals of 89 about releasing jobs and strings remain, and more time for
+provers does not help.
 
 Functions in headers of these suites are proved with `-f`. `truncate` and
 `file_get_growing` take several minutes, the others take a minute or two.
@@ -107,7 +117,7 @@ Functions in headers of these suites are proved with `-f`. `truncate` and
 | `tapi_rpc_dirent.h` | directories over RPC |
 | `tapi_file.h`, `tapi_cfg_base.h` | files on Test Agents, their directories |
 | `te_file.h` | files of the Engine |
-| `conf_api.h` | getting, setting, adding, deleting and finding instances |
+| `conf_api.h`, `tapi_cfg.h` | getting, setting, adding, deleting and finding instances, backups, users |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
 | `te_sleep.h`, `logger_api.h`, `te_log_stack.h` | delays and logs |

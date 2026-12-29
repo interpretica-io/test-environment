@@ -33,6 +33,10 @@
  * @param expected  Expected answer.
  * @param what      Instance description, for verdicts.
  */
+/*@ requires te_fc_str(what);
+    assigns te_fc_jump;
+    ensures checked:
+      expected <==> te_fc_cfg_local(te_fc_cfg_state, handle); */
 static void
 check_local(cfg_handle handle, bool expected, const char *what)
 {
@@ -41,9 +45,16 @@ check_local(cfg_handle handle, bool expected, const char *what)
 
     rc = cfg_instance_is_local(handle, &local);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Checking %s failed: %r", what, rc);
+    }
     if (local != expected)
+    {
+        /*@ assert defect:
+              !(expected <==> te_fc_cfg_local(te_fc_cfg_state, handle)); */
         TEST_VERDICT("%s is %sreported as local", what, local ? "" : "not ");
+    }
 }
 
 int
@@ -65,6 +76,7 @@ main(int argc, char *argv[])
     TEST_STEP("Check that the Test Agent instance is not local");
     CHECK_RC(cfg_find_fmt(&agent, "/agent:%s", ta));
     check_local(agent, false, "The Test Agent");
+    //@ ghost int before = te_fc_cfg_state;
 
     TEST_STEP("Add an environment variable locally and check that it is "
               "local, while the local command sequence is open");
@@ -74,17 +86,24 @@ main(int argc, char *argv[])
     added = true;
     check_local(env, true, "A locally added variable");
     check_local(agent, false, "The Test Agent during a local sequence");
+    //@ ghost int during = te_fc_cfg_state;
+    //@ ghost cfg_handle first = env;
 
     TEST_STEP("Commit the variable and check that it is not local");
     CHECK_RC(cfg_commit_fmt("/agent:%s/env:%s", ta, LOCAL_INSTANCE_ENV));
     check_local(env, false, "A committed variable");
+    //@ ghost int committed = te_fc_cfg_state;
 
     TEST_STEP("Delete the variable and check that its handle is refused");
     CHECK_RC(cfg_del_instance(env, false));
     added = false;
     rc = cfg_instance_is_local(env, &local);
     if (TE_RC_GET_ERROR(rc) != TE_ENOENT)
+    {
+        /*@ assert defect: te_fc_error(rc) != TE_ENOENT; */
         TEST_VERDICT("Checking a deleted instance returned %r", rc);
+    }
+    //@ ghost te_errno deleted = rc;
 
     TEST_STEP("Add the variable non-locally and check that it is not "
               "local");
@@ -98,8 +117,18 @@ main(int argc, char *argv[])
     CHECK_RC(cfg_find_str("/agent/env", &obj));
     rc = cfg_instance_is_local(obj, &local);
     if (TE_RC_GET_ERROR(rc) != TE_EINVAL)
+    {
+        /*@ assert defect: te_fc_error(rc) != TE_EINVAL; */
         TEST_VERDICT("Checking an object returned %r", rc);
+    }
 
+    /*@ assert objective_agent: !te_fc_cfg_local(before, agent) &&
+          !te_fc_cfg_local(during, agent); */
+    /*@ assert objective_variable: te_fc_cfg_local(during, first) &&
+          !te_fc_cfg_local(committed, first) &&
+          !te_fc_cfg_local(te_fc_cfg_state, env); */
+    /*@ assert objective_refused: te_fc_error(deleted) == TE_ENOENT &&
+          te_fc_error(rc) == TE_EINVAL; */
     TEST_SUCCESS;
 
 cleanup:
