@@ -13,9 +13,17 @@
 
 #define rpc_accept  te_fc_real_rpc_accept
 #define rpc_recv    te_fc_real_rpc_recv
+#define rpc_setsockopt te_fc_real_rpc_setsockopt
+#define rpc_recvfrom te_fc_real_rpc_recvfrom
+#define rpc_getsockname te_fc_real_rpc_getsockname
+#define rpc_getpeername te_fc_real_rpc_getpeername
 #include_next "tapi_rpc_socket.h"
 #undef rpc_accept
 #undef rpc_recv
+#undef rpc_getpeername
+#undef rpc_getsockname
+#undef rpc_recvfrom
+#undef rpc_setsockopt
 
 #include "te_framac.h"
 #include "rcf_rpc.h"
@@ -87,7 +95,13 @@ extern int rpc_listen(rcf_rpc_server *rpcs, int s, int backlog);
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_accept(rcf_rpc_server *rpcs, int s,
                       struct sockaddr *addr, socklen_t *addrlen);
-#define rpc_accept(args_...) TE_FC_CALL(rpc_accept(args_))
+/* The address is of any family */
+#define rpc_accept(rpcs_, s_, addr_, len_) \
+    ({                                                              \
+        if ((addr_) != NULL)                                        \
+            te_fc_forget(addr_, sizeof(struct sockaddr_storage));   \
+        TE_FC_CALL(rpc_accept(rpcs_, s_, addr_, len_));             \
+    })
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
@@ -104,8 +118,6 @@ extern int rpc_shutdown(rcf_rpc_server *rpcs, int s, rpc_shut_how how);
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
-    requires buf == \null || len == 0 ||
-      \valid_read((char *)buf);
     assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
@@ -121,8 +133,6 @@ extern ssize_t rpc_send(rcf_rpc_server *rpcs, int s, const void *buf,
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
-    requires buf == \null || len == 0 ||
-      \valid((char *)buf);
     assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
             ((char *)buf)[0 .. len - 1];
     ensures \result >= -1;
@@ -139,8 +149,6 @@ extern ssize_t rpc_recv(rcf_rpc_server *rpcs, int s, void *buf,
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
-    requires buf == \null || len == 0 ||
-      \valid_read((char *)buf);
     assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
@@ -154,5 +162,88 @@ extern ssize_t rpc_sendto(rcf_rpc_server *rpcs, int s, const void *buf,
                           const struct sockaddr *to);
 #define rpc_sendto(rpcs_, s_, buf_, size_, flags_, to_) \
     TE_FC_CALL(rpc_sendto(rpcs_, s_, TE_FC_IN(buf_, size_), size_, flags_, to_))
+
+/* What the option points to depends on the option, it is not checked */
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result <= 0;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_setsockopt(rcf_rpc_server *rpcs, int s, rpc_sockopt optname,
+                          const void *optval);
+#define rpc_setsockopt(args_...) TE_FC_CALL(rpc_setsockopt(args_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
+    requires name == \null || \valid(name);
+    requires namelen == \null || \valid(namelen);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            *name, *namelen;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result <= 0;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_getsockname(rcf_rpc_server *rpcs, int s,
+                           struct sockaddr *name, socklen_t *namelen);
+#define rpc_getsockname(rpcs_, s_, addr_, len_) \
+    ({                                                              \
+        if ((addr_) != NULL)                                        \
+            te_fc_forget(addr_, sizeof(struct sockaddr_storage));   \
+        TE_FC_CALL(rpc_getsockname(rpcs_, s_, addr_, len_)); \
+    })
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
+    requires name == \null || \valid(name);
+    requires namelen == \null || \valid(namelen);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            *name, *namelen;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result <= 0;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_getpeername(rcf_rpc_server *rpcs, int s,
+                           struct sockaddr *name, socklen_t *namelen);
+#define rpc_getpeername(rpcs_, s_, addr_, len_) \
+    ({                                                              \
+        if ((addr_) != NULL)                                        \
+            te_fc_forget(addr_, sizeof(struct sockaddr_storage));   \
+        TE_FC_CALL(rpc_getpeername(rpcs_, s_, addr_, len_)); \
+    })
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
+    requires from == \null || \valid(from);
+    requires fromlen == \null || \valid(fromlen);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            ((char *)buf)[0 .. len - 1], *from, *fromlen;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result <= len;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern ssize_t rpc_recvfrom(rcf_rpc_server *rpcs, int s, void *buf,
+                            size_t len, rpc_send_recv_flags flags,
+                            struct sockaddr *from, socklen_t *fromlen);
+#define rpc_recvfrom(rpcs_, s_, buf_, size_, flags_, addr_, len_) \
+    ({                                                              \
+        if ((addr_) != NULL)                                        \
+            te_fc_forget(addr_, sizeof(struct sockaddr_storage));   \
+        TE_FC_CALL(rpc_recvfrom(rpcs_, s_, TE_FC_OUT(buf_, size_),  \
+                                size_, flags_, addr_, len_));       \
+    })
 
 #endif /* !__TE_FC_TAPI_RPC_SOCKET_H__ */

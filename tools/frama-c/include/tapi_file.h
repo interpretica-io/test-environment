@@ -59,13 +59,14 @@ extern te_errno tapi_file_append_ta(const char *ta, const char *filename,
     requires \valid(pbuf);
     assigns *pbuf;
     ensures \result != 0 ==> *pbuf == \old(*pbuf);
-    ensures \result == 0 ==> te_fc_result_str(*pbuf); */
+    ensures \result == 0 ==>
+      te_fc_result_str(*pbuf) && strlen(*pbuf) < SIZE_MAX; */
 extern te_errno tapi_file_read_ta(const char *ta, const char *filename,
                                   char **pbuf);
 
-/*@ requires te_fc_str(ta_src);
+/*@ requires ta_src == \null || te_fc_str(ta_src);
     requires te_fc_str(src);
-    requires te_fc_str(ta_dst);
+    requires ta_dst == \null || te_fc_str(ta_dst);
     requires te_fc_str(dst);
     assigns \nothing; */
 extern te_errno tapi_file_copy_ta(const char *ta_src, const char *src,
@@ -76,5 +77,16 @@ extern te_errno tapi_file_copy_ta(const char *ta_src, const char *src,
     assigns \nothing; */
 extern te_errno tapi_file_ta_unlink_fmt(const char *ta,
                                         const char *path_fmt, ...);
+
+/*@ requires buf == \null || \valid((char *)buf + (0 .. len - 1));
+    assigns buf[0 .. len - 1];
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *tapi_file_create(size_t len, char *buf, bool random);
+
+/* The mock of unlink() from libc demands a literal it knows */
+/*@ requires te_fc_str(path);
+    assigns \nothing; */
+extern int te_fc_unlink(const char *path);
+#define unlink(path_) te_fc_unlink(path_)
 
 #endif /* !__TE_FC_TAPI_FILE_H__ */

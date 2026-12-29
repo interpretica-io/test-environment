@@ -12,12 +12,12 @@
 
 #include "te_framac_all.h"
 
-/*@ assigns te_fc_jump,
+/*@ assigns te_fc_jump, te_fc_passed,
             te_fc_rpcs_num, te_fc_rpcs_owed,
             te_fc_factories_num, te_fc_factories_owed,
             te_fc_jobs_num, te_fc_jobs_owed,
             te_fc_mi_num, te_fc_mi_owed;
-    ensures te_fc_jump == 0;
+    ensures te_fc_jump == 0 && te_fc_passed == 0;
     ensures te_fc_rpcs_num == 0 && te_fc_rpcs_owed == 0;
     ensures te_fc_factories_num == 0 && te_fc_factories_owed == 0;
     ensures te_fc_jobs_num == 0 && te_fc_jobs_owed == 0;
@@ -28,8 +28,9 @@ extern void te_fc_test_start(void);
     requires leaked_job: te_fc_jobs_owed == 0;
     requires leaked_job_factory: te_fc_factories_owed == 0;
     requires leaked_mi_logger: te_fc_mi_owed == 0;
+    requires false_pass: result == EXIT_SUCCESS ==> te_fc_passed != 0;
     assigns \nothing; */
-extern void te_fc_test_end(void);
+extern void te_fc_test_end(int result);
 
 /* argc and argv are not shifted: the parameters do not depend on them */
 #undef TEST_START
@@ -51,7 +52,7 @@ extern void te_fc_test_end(void);
 #define TEST_END \
 cleanup_specific:                                                   \
     TEST_END_SPECIFIC;                                              \
-    te_fc_test_end();                                               \
+    te_fc_test_end(result);                                               \
     return result
 
 /*

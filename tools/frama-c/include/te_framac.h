@@ -160,27 +160,173 @@ extern int te_fc_test_result(int result, int rc);
     } while (0)
 
 /*
- * Buffers passed as void *. WP counts memory in cells: an int is one cell
- * and not four bytes. So the size is given in elements of the type the test
- * has, and contracts of the functions check only the first cell.
+ * Buffers passed as void *.
+ *
+ * WP keeps values of every type in a memory of its own: what is written
+ * through char * is not seen through int *, and an old value would be
+ * "proved" to be still there. So:
+ * - bytes are char and uint8_t, run.sh makes them the same type;
+ *   contracts tell what is in them;
+ * - when a buffer of any other type is filled, all is forgotten that was
+ *   known about it, in every type;
+ * - void * is taken for bytes, but is forgotten in every type, too.
+ *
+ * WP counts memory in elements and not in bytes, so elements at both ends
+ * of a buffer are checked with a read of their own type.
  */
 
-/*@ requires buffer_too_small: buf == \null || num == 0 ||
-      \valid_read((char *)buf + (0 .. num - 1));
-    assigns \nothing;
-    ensures \result == buf; */
-extern const void *te_fc_readable(const void *buf, size_t num);
+/** The argument is a pointer to bytes */
+#define TE_FC_BYTES(buf_) \
+    _Generic((buf_),                                                \
+             char *: true, const char *: true,                      \
+             uint8_t *: true, const uint8_t *: true,                \
+             void *: true, const void *: true,                      \
+             default: false)
 
-/*@ requires buffer_too_small: buf == \null || num == 0 ||
-      \valid((char *)buf + (0 .. num - 1));
-    assigns \nothing;
-    ensures \result == buf; */
-extern void *te_fc_writable(void *buf, size_t num);
+/** The argument is void * */
+#define TE_FC_VOID(buf_) \
+    _Generic((buf_), void *: true, const void *: true, default: false)
 
+/** The argument with a type that can be dereferenced */
+#define TE_FC_TYPED(buf_) \
+    _Generic((buf_),                                                \
+             void *: (char *)(buf_), const void *: (const char *)(buf_), \
+             default: (buf_))
+
+/** Index of the last element of a buffer of size_ bytes */
+#define TE_FC_LAST(buf_, size_) \
+    (((size_) - 1) / sizeof(*TE_FC_TYPED(buf_)))
+
+/*@ requires buffer_too_small: buf == \null || size == 0 ||
+      \valid_read((char *)buf + (0 .. size - 1));
+    assigns \nothing; */
+extern void te_fc_readable(const void *buf, size_t size);
+
+/*@ requires buffer_too_small: buf == \null || size == 0 ||
+      \valid((char *)buf + (0 .. size - 1));
+    assigns \nothing; */
+extern void te_fc_writable(void *buf, size_t size);
+
+/** Something unknown is put into the memory */
+/*@ assigns ((char *)buf)[0 .. size - 1],
+            ((signed char *)buf)[0 .. size - 1],
+            ((_Bool *)buf)[0 .. size - 1],
+            ((short *)buf)[0 .. size - 1],
+            ((unsigned short *)buf)[0 .. size - 1],
+            ((int *)buf)[0 .. size - 1],
+            ((unsigned int *)buf)[0 .. size - 1],
+            ((long *)buf)[0 .. size - 1],
+            ((unsigned long *)buf)[0 .. size - 1],
+            ((long long *)buf)[0 .. size - 1],
+            ((unsigned long long *)buf)[0 .. size - 1],
+            ((float *)buf)[0 .. size - 1],
+            ((double *)buf)[0 .. size - 1],
+            ((void **)buf)[0 .. size - 1]; */
+extern void te_fc_forget(void *buf, size_t size);
+
+/** Check a buffer which is read by a function */
+#define TE_FC_CHECK_IN(buf_, size_) \
+    do {                                                            \
+        if (TE_FC_BYTES(buf_))                                      \
+        {                                                           \
+            te_fc_readable(buf_, size_);                            \
+        }                                                           \
+        else if ((size_) != 0)                                      \
+        {                                                           \
+            __typeof__(*TE_FC_TYPED(buf_)) te_fc_first_ =           \
+                TE_FC_TYPED(buf_)[0];                               \
+            __typeof__(*TE_FC_TYPED(buf_)) te_fc_last_ =            \
+                TE_FC_TYPED(buf_)[TE_FC_LAST(buf_, size_)];         \
+                                                                    \
+            UNUSED(te_fc_first_);                                   \
+            UNUSED(te_fc_last_);                                    \
+        }                                                           \
+    } while (0)
+
+/** Check a buffer which is filled by a function */
+#define TE_FC_CHECK_OUT(buf_, size_) \
+    do {                                                            \
+        if (TE_FC_BYTES(buf_))                                      \
+            te_fc_writable(buf_, size_);                            \
+        else                                                        \
+            TE_FC_CHECK_IN(buf_, size_);                            \
+        if (!TE_FC_BYTES(buf_) || TE_FC_VOID(buf_))                 \
+            te_fc_forget(buf_, size_);                              \
+    } while (0)
+
+/*
+ * Arguments of a function which reads or fills a buffer. The pointer is not
+ * NULL only for bytes: the contract has nothing to say about other types.
+ */
 #define TE_FC_IN(buf_, size_) \
-    te_fc_readable(buf_, (size_) / sizeof(*(buf_)))
+    ({                                                              \
+        TE_FC_CHECK_IN(buf_, size_);                                \
+        TE_FC_BYTES(buf_) ? (const void *)(buf_) : NULL;            \
+    })
 #define TE_FC_OUT(buf_, size_) \
-    te_fc_writable(buf_, (size_) / sizeof(*(buf_)))
+    ({                                                              \
+        TE_FC_CHECK_OUT(buf_, size_);                               \
+        TE_FC_BYTES(buf_) ? (void *)(buf_) : NULL;                  \
+    })
+
+/** n_ copies of exp_len_ bytes at exp_ are at buf_ */
+#define te_fc_same_bytes(exp_, exp_len_, n_, buf_) \
+    (\forall integer c_, i_; 0 <= c_ < (n_) && 0 <= i_ < (exp_len_) ==> \
+     (buf_)[c_ * (exp_len_) + i_] == (exp_)[i_])
+
+/*
+ * The same for functions of libc. A comparison of anything but bytes gives
+ * an unknown result.
+ */
+
+/*@ assigns \nothing; */
+extern int te_fc_any(void);
+
+/*@ requires \valid(dst + (0 .. n - 1));
+    assigns dst[0 .. n - 1];
+    ensures n > 0 ==> \forall integer i; 0 <= i < n ==>
+      dst[i] == (uint8_t)c; */
+extern void te_fc_memset(uint8_t *dst, int c, size_t n);
+#define memset(dst_, c_, n_) \
+    ({                                                              \
+        TE_FC_CHECK_OUT(dst_, n_);                                  \
+        if (TE_FC_BYTES(dst_))                                      \
+            te_fc_memset((uint8_t *)(dst_), c_, n_);                \
+        (void *)(dst_);                                             \
+    })
+
+/*@ requires \valid(dst + (0 .. n - 1));
+    requires \valid_read(src + (0 .. n - 1));
+    assigns dst[0 .. n - 1];
+    ensures \forall integer i; 0 <= i < n ==>
+      dst[i] == \old(src[i]); */
+extern void te_fc_memmove(uint8_t *dst, const uint8_t *src, size_t n);
+#define memmove(dst_, src_, n_) \
+    ({                                                              \
+        TE_FC_CHECK_IN(src_, n_);                                   \
+        TE_FC_CHECK_OUT(dst_, n_);                                  \
+        if (TE_FC_BYTES(dst_) && TE_FC_BYTES(src_))                 \
+            te_fc_memmove((uint8_t *)(dst_), (const uint8_t *)(src_), n_); \
+        else if (TE_FC_BYTES(dst_))                                 \
+            te_fc_forget(dst_, n_);                                 \
+        (void *)(dst_);                                             \
+    })
+#define memcpy(dst_, src_, n_) memmove(dst_, src_, n_)
+
+/*@ requires \valid_read(s1 + (0 .. n - 1));
+    requires \valid_read(s2 + (0 .. n - 1));
+    assigns \nothing;
+    ensures \result == 0 <==> te_fc_same_bytes(s1, n, 1, s2); */
+extern int te_fc_memcmp(const uint8_t *s1, const uint8_t *s2, size_t n);
+#define memcmp(s1_, s2_, n_) \
+    ({                                                              \
+        TE_FC_CHECK_IN(s1_, n_);                                    \
+        TE_FC_CHECK_IN(s2_, n_);                                    \
+        TE_FC_BYTES(s1_) && TE_FC_BYTES(s2_) ?                      \
+            te_fc_memcmp((const uint8_t *)(s1_),                    \
+                         (const uint8_t *)(s2_), n_) :              \
+            te_fc_any();                                            \
+    })
 
 /*
  * free() of Frama-C needs \freeable(), which WP cannot prove for memory
@@ -196,9 +342,19 @@ extern void te_fc_free(void *ptr);
  * valid_read_string() of the standard contracts cannot be proved for them.
  */
 
+/*
+ * The strings are the same now. What is in them is not known, only that it
+ * may change together with the characters.
+ */
+/*@ axiomatic te_fc_strings {
+      predicate te_fc_same_str{L}(char *s1, char *s2)
+        reads s1[0 ..], s2[0 ..];
+    } */
+
 /*@ requires te_fc_str(s1);
     requires te_fc_str(s2);
-    assigns \nothing; */
+    assigns \nothing;
+    ensures \result == 0 <==> te_fc_same_str(s1, s2); */
 extern int te_fc_strcmp(const char *s1, const char *s2);
 #define strcmp(s1_, s2_) te_fc_strcmp(s1_, s2_)
 

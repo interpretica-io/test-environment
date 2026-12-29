@@ -3,7 +3,8 @@
 # Copyright (C) 2026 Interpretica. All rights reserved.
 #
 # Check the mocks themselves: correct tests have to be proved without
-# contradictions, in wrong ones exactly the expected goal has to fail.
+# contradictions, in wrong ones exactly the expected goal has to fail, in
+# dead_* a verdict cannot be reached.
 # Arguments are passed to run.sh, "-i <include dir>" is mandatory.
 
 FC_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -18,6 +19,7 @@ check() {
 
     name="$(basename "$file" .c)"
     shift
+    ! grep -q 'assert objective' "$file" || set -- -v "$@"
     case "$name" in
         good_*)
             if ! out="$("$FC_DIR/run.sh" "$@" "$file" 2>&1)"; then
@@ -41,6 +43,13 @@ check() {
                   "$failed" != *"$expected"* ]]; then
                 echo "$out"
                 echo "FAIL $name: expected only $expected to fail"
+                return 1
+            fi
+            ;;
+        dead_*)
+            if WP_TIMEOUT=5 "$FC_DIR/run.sh" -s "$@" "$file" \
+                    >/dev/null 2>&1; then
+                echo "FAIL $name: a verdict out of reach is not found"
                 return 1
             fi
             ;;

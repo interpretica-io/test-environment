@@ -229,4 +229,10 @@ extern te_errno cfg_synchronize_fmt(bool subtree, const char *oid_fmt, ...);
     assigns \nothing; */
 extern te_errno cfg_synchronize(const char *oid, bool subtree);
 
+/*@ requires fmt_not_null: te_fc_str(id_fmt);
+    assigns \nothing; */
+extern te_errno cfg_tree_print(const char *filename,
+                               const unsigned int log_lvl,
+                               const char *id_fmt, ...);
+
 #endif /* !__TE_FC_CONF_API_H__ */

@@ -12,10 +12,14 @@
 #define te_make_buf         te_fc_real_te_make_buf
 #define te_make_buf_by_len  te_fc_real_te_make_buf_by_len
 #define te_compare_bufs     te_fc_real_te_compare_bufs
+#define te_make_printable_buf         te_fc_real_te_make_printable_buf
+#define te_make_printable_buf_by_len  te_fc_real_te_make_printable_buf_len
 #include_next "te_bufs.h"
 #undef te_make_buf
 #undef te_make_buf_by_len
 #undef te_compare_bufs
+#undef te_make_printable_buf
+#undef te_make_printable_buf_by_len
 
 #include "te_framac.h"
 
@@ -33,15 +37,38 @@ extern void *te_make_buf(size_t min, size_t max, size_t *p_len);
     ensures \valid((char *)\result + (0 .. len - 1)); */
 extern void *te_make_buf_by_len(size_t len);
 
-/*@ requires exp_len == 0 || \valid_read((char *)exp_buf);
-    requires actual_len == 0 || \valid_read((char *)actual_buf);
-    assigns \nothing; */
+/*@ assigns \nothing;
+    ensures \result <==>
+      actual_len == n_copies * exp_len &&
+      te_fc_same_bytes((char *)exp_buf, exp_len, n_copies,
+                       (char *)actual_buf); */
 extern bool te_compare_bufs(const void *exp_buf, size_t exp_len,
                             unsigned int n_copies,
                             const void *actual_buf, size_t actual_len,
                             unsigned int log_level);
 #define te_compare_bufs(exp_, exp_len_, n_, buf_, len_, level_) \
-    te_compare_bufs(TE_FC_IN(exp_, exp_len_), exp_len_, n_, \
-                    TE_FC_IN(buf_, len_), len_, level_)
+    ({                                                              \
+        TE_FC_CHECK_IN(exp_, exp_len_);                             \
+        TE_FC_CHECK_IN(buf_, len_);                                 \
+        TE_FC_BYTES(exp_) && TE_FC_BYTES(buf_) ?                    \
+            te_compare_bufs(exp_, exp_len_, n_, buf_, len_, level_) : \
+            te_fc_any() != 0;                                       \
+    })
+
+/*@ requires min <= max;
+    requires p_len == \null || \valid(p_len);
+    assigns *p_len;
+    ensures p_len != \null ==> min <= *p_len <= max &&
+      \valid(\result + (0 .. *p_len - 1));
+    ensures \result != \null && valid_read_string(\result) &&
+      strlen(\result) < SIZE_MAX;
+    ensures \valid(\result + (0 .. min - 1)); */
+extern char *te_make_printable_buf(size_t min, size_t max, size_t *p_len);
+
+/*@ assigns \nothing;
+    ensures \result != \null && valid_read_string(\result) &&
+      strlen(\result) < SIZE_MAX;
+    ensures \valid(\result + (0 .. len - 1)); */
+extern char *te_make_printable_buf_by_len(size_t len);
 
 #endif /* !__TE_FC_BUFS_H__ */

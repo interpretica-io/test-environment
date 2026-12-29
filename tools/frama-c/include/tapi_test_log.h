@@ -41,26 +41,46 @@ extern void te_test_fail_substate_update(const char *fmt, ...);
 #undef TEST_SUBSTEP
 #define TEST_SUBSTEP(fs_...) te_test_fail_substate_update(fs_)
 
+/*
+ * All what a test knows when it gives a verdict is known here. If false can
+ * be proved from it, the verdict is never given or the contracts contradict
+ * each other.
+ */
 #ifdef TE_FC_PROBE
 /*@ requires contradiction: \false;
     assigns \nothing; */
 extern void te_fc_probe(void);
+#else
+#define te_fc_probe() do { } while (0)
+#endif
 
-/*
- * All what a test does successfully is known here. If it is possible to
- * prove false from it, the contracts contradict each other.
- */
+/** Not zero if the test came to TEST_SUCCESS */
+extern int te_fc_passed;
+
+/*@ assigns te_fc_passed;
+    ensures te_fc_passed == 1; */
+extern void te_fc_test_passed(void);
+
 #undef TEST_SUCCESS
 #define TEST_SUCCESS \
     do {                                                            \
         te_fc_probe();                                              \
+        te_fc_test_passed();                                        \
         TAPI_JMP_DO(0);                                             \
     } while (0)
-#endif
+
+#undef TEST_VERDICT
+#define TEST_VERDICT(fmt_...) \
+    do {                                                            \
+        te_fc_probe();                                              \
+        ERROR_VERDICT(fmt_);                                        \
+        TEST_STOP;                                                  \
+    } while (0)
 
 #undef TEST_FAIL
 #define TEST_FAIL(fmt_...) \
     do {                                                            \
+        te_fc_probe();                                              \
         ERROR_VERDICT(fmt_);                                        \
         TEST_STOP;                                                  \
     } while (0)

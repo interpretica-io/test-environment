@@ -8,7 +8,11 @@ test without running it: that it
 - does not use an object after it is released or was not created;
 - does not dereference `NULL` or use data of a call that failed;
 - does not pass a descriptor of a failed call to the next one;
-- has no undefined behaviour in its own code (`-wp-rte`).
+- has no undefined behaviour in its own code (`-wp-rte`);
+- returns success only from `TEST_SUCCESS`.
+
+With annotations in the test it also proves that the verdict is right, see
+below.
 
 A test is not changed: headers in `include/` have the names of the real ones,
 include them with `#include_next` and add contracts to the real prototypes.
@@ -30,18 +34,56 @@ A goal that is not proved is named after the call and the violated condition:
 `Timeout` means "not proved", not "wrong": look at the code, then give the
 provers more time with `WP_TIMEOUT`.
 
-`run.sh -s` checks that contracts used by the test do not contradict each
-other: from contradictory ones anything is proved. Run it after adding
-contracts of your own.
+If a function without a contract is called, the check fails: WP guesses what
+it does, and the guess may be wrong. Write a contract in a header of your own
+and add it with `-c "-include my_contracts.h"`.
+
+`run.sh -s` checks that every verdict can be reached and that contracts do
+not contradict each other: from contradictory ones anything is proved. Run it
+for every test that is proved.
 
 `selftest.sh -i <include dir>` checks the mocks on `tests/`. Run it after any
 change here: tests `good_*` have to be proved, and in each of `bad_*` only the
-goal named in its header has to fail.
+goal named in its header has to fail; in `dead_*` a verdict cannot be reached.
+
+Goals that are not proved at once are tried again for every way through the
+test: "Proved way by way" is as good as proved.
+
+## Correct verdicts
+
+What a test is to check only its author knows, so it is to be written down in
+ACSL. These are comments, the test is built as before:
+
+    if (!te_compare_bufs(data, SIZE, 2, buf, SIZE * 2, TE_LL_ERROR))
+    {
+        /*@ assert defect: !te_fc_same_bytes(data, SIZE, 2, buf); */
+        TEST_VERDICT("The data differ");
+    }
+
+    /*@ assert objective: te_fc_same_bytes(data, SIZE, 2, buf); */
+    TEST_SUCCESS;
+
+`run.sh -v` refuses a test with `TEST_SUCCESS` without `assert objective` or
+with `TEST_VERDICT`/`TEST_FAIL` without `assert defect` right before it.
+If all is proved, then for any behaviour of the Test Agent:
+
+- there is no false pass: a passed test has seen what `objective` says;
+- there is no false verdict: it is given only if there is a `defect`.
+
+Write the objective from the description of the test and not from its code,
+or it only repeats the mistakes of the code. Keep a value that is overwritten
+later with `//@ ghost int first = value;`. Braces around the verdict are
+necessary. A function that gives verdicts needs a contract with what is true
+after it. Only the given file is checked: functions in headers of the suite
+are to be named with `-f`, and their verdicts are not looked for by `-v`.
+
+Useful in annotations: `te_fc_same_bytes(exp, exp_len, copies, buf)`,
+`te_fc_same_str(s1, s2)` (what `strcmp()` compares).
 
 ## An example
 
-In `suites/selftest/ts/rpc/unistd/append.c`, with contracts added to the
-function of its own suite, one goal of 42 is not proved:
+In `suites/selftest/ts/rpc/unistd/append.c`, with annotations added, one goal
+is not proved:
 
     typed_cast_main_call_tapi_file_ta_unlink_fmt_requires
 
@@ -57,14 +99,12 @@ test gets there with `NULL`.
 | `rcf_rpc.h` | RPC servers, `RPC_AWAIT_ERROR()` |
 | `tapi_rpc_unistd.h`, `tapi_rpc_socket.h` | calls on files, directories and sockets |
 | `tapi_job.h`, `tapi_job_factory_rpc.h`, `tapi_job_factory_cfg.h` | jobs, channels and filters |
+| `rcf_api.h` | sessions and list of Test Agents |
 | `tapi_file.h` | files on Test Agents |
 | `conf_api.h` | getting, setting, adding, deleting and finding instances |
 | `te_mi_log.h` | MI measurements |
-| `te_string.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, vectors, buffers, memory |
+| `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
 | `te_sleep.h`, `logger_api.h`, `te_log_stack.h` | delays and logs |
-
-For any other function `run.sh` prints "No contract": WP guesses what it does,
-so the result is not reliable until the function gets a contract.
 
 ## How jumps work
 
@@ -84,17 +124,19 @@ of success.
 - Memory is not tracked: neither `free()` twice nor a leak is found. Strings
   over a buffer of the caller (`TE_STRING_BUF_INIT()`) are not supported.
 - The contents of global variables and constant tables are not known to WP.
-- `memset()` of a structure is not proved, initialise it instead.
-- The memory model allows casts between pointers, because tests pass byte
-  buffers as `void *`. If a test writes one object through pointers of
-  different types, the result is not reliable; `WP_MODEL=Typed` is strict.
-- WP counts memory in cells, not in bytes. For arrays of anything but
-  bytes that come from `TE_ALLOC()` and the like, an access past the end is
-  not found. What `rpc_read()` or `rpc_recv()` put into a variable that is
-  not a byte buffer is not seen as a change of it.
+- Contracts are trusted: that TAPI does what they say is not proved.
+- `char` is unsigned here, so that it is the same as `uint8_t` for WP.
+- WP keeps values of other types apart. TAPI and `memcpy()` are fine, but if
+  the test itself writes an object through a pointer of one type and reads it
+  through another, the result is not reliable; `WP_MODEL=Typed` is strict.
+- Memory allocated for anything but bytes is taken for bigger than it is: an
+  access past its end is not found.
+- What is known about a string is forgotten when any other characters are
+  changed, because allocated blocks are not known to be different.
 - Formats are checked by the compiler, not here.
-- Values from Test Agents are arbitrary: that a verdict is right is not
-  proved.
+- A test that never gives a verdict because it hangs, or stops in a failed
+  `CHECK_RC()`, is not found. `CHECK_RC()` is taken for a problem of the
+  environment and not for a verdict.
 
 Frama-C 33.0 has contradictory axioms on strings, `run.sh` replaces them with
 corrected ones, so use it and not `frama-c` directly.

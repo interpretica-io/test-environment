@@ -20,7 +20,9 @@ extern void *tapi_malloc(size_t size);
 /*@ requires size == 0 || nmemb <= SIZE_MAX / size;
     assigns \nothing;
     ensures \result != \null;
-    ensures \valid((char *)\result + (0 .. nmemb * size - 1)); */
+    ensures \valid((char *)\result + (0 .. nmemb * size - 1));
+    ensures \forall integer i; 0 <= i < nmemb * size ==>
+      ((char *)\result)[i] == 0; */
 extern void *tapi_calloc(size_t nmemb, size_t size);
 
 /*@ requires te_fc_str(s);

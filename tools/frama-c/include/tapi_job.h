@@ -99,22 +99,34 @@ extern te_errno tapi_job_create(tapi_job_factory_t *factory,
     assigns \nothing; */
 extern void te_fc_job_simple_desc(const tapi_job_simple_desc_t *desc);
 
-/*@ assigns \nothing;
-    ensures \result != \null; */
-extern tapi_job_channel_t *te_fc_job_channel(void);
+/* Contracts and not conditions: every condition doubles the ways to prove */
 
-/* Where to put filter num_, if it is there; prev_ is for the previous one */
-#define TE_FC_JOB_FILTER(filters_, prev_, num_) \
-    bool te_fc_used_ ## num_ = (prev_) &&                           \
-        ((filters_)[num_].use_stdout || (filters_)[num_].use_stderr); \
+/*@ requires loc == \null || \valid(loc);
+    assigns *loc;
+    ensures loc != \null ==> *loc != \null; */
+extern void te_fc_job_put_channel(tapi_job_channel_t **loc);
+
+/*@ requires before ==> \valid_read(filter);
+    assigns \nothing;
+    ensures \result <==>
+      before && (filter->use_stdout || filter->use_stderr); */
+extern bool te_fc_job_filter_used(const tapi_job_simple_filter_t *filter,
+                                  bool before);
+
+/*@ requires used ==> \valid_read(filter);
+    assigns \nothing;
+    ensures used ==> \result == filter->filter_var;
+    ensures !used ==> \result == \null; */
+extern tapi_job_channel_t **te_fc_job_filter_loc(
+                                const tapi_job_simple_filter_t *filter,
+                                bool used);
+
+/* Where to put filter num_, if it is there; before_ is for the previous one */
+#define TE_FC_JOB_FILTER(filters_, before_, num_) \
+    bool te_fc_used_ ## num_ =                                      \
+        te_fc_job_filter_used((filters_) + (num_), before_);        \
     tapi_job_channel_t **te_fc_var_ ## num_ =                       \
-        te_fc_used_ ## num_ ? (filters_)[num_].filter_var : NULL
-
-#define TE_FC_JOB_LOC(loc_) \
-    do {                                                            \
-        if ((loc_) != NULL)                                         \
-            *(loc_) = te_fc_job_channel();                          \
-    } while (0)
+        te_fc_job_filter_loc((filters_) + (num_), te_fc_used_ ## num_)
 
 /*
  * It is expanded to creation of a job: WP can follow what is in the
@@ -144,13 +156,13 @@ extern tapi_job_channel_t *te_fc_job_channel(void);
                                     te_fc_desc_->job_loc);          \
         if (te_fc_rc_ == 0)                                         \
         {                                                           \
-            TE_FC_JOB_LOC(te_fc_stdin_);                            \
-            TE_FC_JOB_LOC(te_fc_stdout_);                           \
-            TE_FC_JOB_LOC(te_fc_stderr_);                           \
-            TE_FC_JOB_LOC(te_fc_var_0);                             \
-            TE_FC_JOB_LOC(te_fc_var_1);                             \
-            TE_FC_JOB_LOC(te_fc_var_2);                             \
-            TE_FC_JOB_LOC(te_fc_var_3);                             \
+            te_fc_job_put_channel(te_fc_stdin_);                    \
+            te_fc_job_put_channel(te_fc_stdout_);                   \
+            te_fc_job_put_channel(te_fc_stderr_);                   \
+            te_fc_job_put_channel(te_fc_var_0);                     \
+            te_fc_job_put_channel(te_fc_var_1);                     \
+            te_fc_job_put_channel(te_fc_var_2);                     \
+            te_fc_job_put_channel(te_fc_var_3);                     \
         }                                                           \
         te_fc_rc_;                                                  \
     })
