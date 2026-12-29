@@ -80,15 +80,19 @@ are to be named with `-f`, and their verdicts are not looked for by `-v`.
 Useful in annotations: `te_fc_same_bytes(exp, exp_len, copies, buf)`,
 `te_fc_same_str(s1, s2)` (what `strcmp()` compares).
 
-## An example
+What is true only for parameters from `package.xml` is written down as
+`/*@ admit params: 0 < size <= length; */`. It is not proved, so nothing but
+parameters should be there.
 
-In `suites/selftest/ts/rpc/unistd/append.c`, with annotations added, one goal
-is not proved:
+## Examples
 
-    typed_cast_main_call_tapi_file_ta_unlink_fmt_requires
+All tests in `suites/selftest/ts/rpc/unistd` and `suites/selftest/ts/tapi/file`
+are proved with `-v`:
 
-The cleanup uses `pco_iut->ta`, but if the environment has no `pco_iut`, the
-test gets there with `NULL`.
+    ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
+
+Functions in headers of these suites are proved with `-f`. `truncate` takes
+several minutes, the others take a minute or less, `file_get_growing` two.
 
 ## What is covered
 
@@ -100,7 +104,9 @@ test gets there with `NULL`.
 | `tapi_rpc_unistd.h`, `tapi_rpc_socket.h` | calls on files, directories and sockets |
 | `tapi_job.h`, `tapi_job_factory_rpc.h`, `tapi_job_factory_cfg.h` | jobs, channels and filters |
 | `rcf_api.h` | sessions and list of Test Agents |
-| `tapi_file.h` | files on Test Agents |
+| `tapi_rpc_dirent.h` | directories over RPC |
+| `tapi_file.h`, `tapi_cfg_base.h` | files on Test Agents, their directories |
+| `te_file.h` | files of the Engine |
 | `conf_api.h` | getting, setting, adding, deleting and finding instances |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
@@ -120,6 +126,8 @@ of success.
   `main()` needs a contract. Without them WP forgets what was known before.
 - A jump out of a function is not seen in `main()`: what leaks only then is
   not found.
+- A function defined before `main()` and called from the cleanup is proved as if
+  a jump leaves it, but there it goes on: check the results of calls in it.
 - `goto cleanup` in a test is refused, use `TEST_STOP`.
 - Memory is not tracked: neither `free()` twice nor a leak is found. Strings
   over a buffer of the caller (`TE_STRING_BUF_INIT()`) are not supported.

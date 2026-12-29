@@ -256,4 +256,80 @@ extern tarpc_off_t rpc_lseek(rcf_rpc_server *rpcs, int fd,
 extern int rpc_ftruncate(rcf_rpc_server *rpcs, int fd, tarpc_off_t length);
 #define rpc_ftruncate(args_...) TE_FC_CALL(rpc_ftruncate(args_))
 
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires te_fc_str(template);
+    requires \valid(pathname);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            *pathname;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result >= 0 ==> te_fc_result_str(*pathname);
+    ensures \result < 0 ==> *pathname == \null || te_fc_result_str(*pathname);
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_mkstemp(rcf_rpc_server *rpcs, const char *template,
+                       char **pathname);
+#define rpc_mkstemp(args_...) TE_FC_CALL(rpc_mkstemp(args_))
+
+/* Only for requests which put nothing into the argument */
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> fd >= 0;
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_ioctl(rcf_rpc_server *rpcs, int fd, rpc_ioctl_code request,
+                     ...);
+#define rpc_ioctl(args_...) TE_FC_CALL(rpc_ioctl(args_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires te_fc_str(path);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result <= 0;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_truncate(rcf_rpc_server *rpcs, const char *path,
+                        tarpc_off_t length);
+#define rpc_truncate(args_...) TE_FC_CALL(rpc_truncate(args_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> fd >= 0;
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            ((char *)buf)[0 .. count - 1];
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result <= count;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_pread(rcf_rpc_server *rpcs, int fd, void *buf, size_t count,
+                     tarpc_off_t offset);
+#define rpc_pread(rpcs_, fd_, buf_, size_, off_) \
+    TE_FC_CALL(rpc_pread(rpcs_, fd_, TE_FC_OUT(buf_, size_), size_, off_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> fd >= 0;
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
+      te_fc_jump == 0;
+    ensures \result <= count;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_pwrite(rcf_rpc_server *rpcs, int fd, const void *buf,
+                      size_t count, off_t offset);
+#define rpc_pwrite(rpcs_, fd_, buf_, size_, off_) \
+    TE_FC_CALL(rpc_pwrite(rpcs_, fd_, TE_FC_IN(buf_, size_), size_, off_))
+
 #endif /* !__TE_FC_TAPI_RPC_UNISTD_H__ */

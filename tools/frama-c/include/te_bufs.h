@@ -41,7 +41,10 @@ extern void *te_make_buf_by_len(size_t len);
     ensures \result <==>
       actual_len == n_copies * exp_len &&
       te_fc_same_bytes((char *)exp_buf, exp_len, n_copies,
-                       (char *)actual_buf); */
+                       (char *)actual_buf);
+    ensures single: n_copies == 1 && \result ==>
+      (\forall integer i; 0 <= i < exp_len ==>
+        ((char *)actual_buf)[i] == ((char *)exp_buf)[i]); */
 extern bool te_compare_bufs(const void *exp_buf, size_t exp_len,
                             unsigned int n_copies,
                             const void *actual_buf, size_t actual_len,

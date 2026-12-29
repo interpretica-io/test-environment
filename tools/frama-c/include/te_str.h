@@ -10,7 +10,9 @@
 
 #define te_str_is_null_or_empty te_fc_real_te_str_is_null_or_empty
 #define te_str_empty_if_null te_fc_real_te_str_empty_if_null
+#define te_str_strip_prefix te_fc_real_te_str_strip_prefix
 #include_next "te_str.h"
+#undef te_str_strip_prefix
 #undef te_str_is_null_or_empty
 #undef te_str_empty_if_null
 
@@ -26,5 +28,27 @@ extern bool te_str_is_null_or_empty(const char *str);
     ensures str != \null ==> \result == str;
     ensures te_fc_str(\result); */
 extern const char *te_str_empty_if_null(const char *str);
+
+/** What te_str_strip_prefix() finds */
+/*@ axiomatic te_fc_prefixes {
+      predicate te_fc_has_prefix{L}(char *str, char *prefix)
+        reads str[0 ..], prefix[0 ..];
+    } */
+
+/*@ requires te_fc_str(str) && te_fc_str(prefix);
+    assigns \nothing;
+    ensures \result != \null <==> te_fc_has_prefix(str, prefix);
+    ensures \result != \null ==> valid_read_string(\result) &&
+      strlen(\result) < SIZE_MAX; */
+extern const char *te_str_strip_prefix(const char *str, const char *prefix);
+
+/*@ requires size > 0 && \valid(dst + (0 .. size - 1));
+    requires fmt_not_null: te_fc_str(fmt);
+    assigns dst[0 .. size - 1];
+    ensures valid_read_string(dst); */
+extern te_errno te_snprintf(char *dst, size_t size, const char *fmt, ...);
+
+#undef TE_SNPRINTF
+#define TE_SNPRINTF(dst_, size_, fmt_...) te_snprintf(dst_, size_, fmt_)
 
 #endif /* !__TE_FC_TE_STR_H__ */

@@ -59,7 +59,11 @@ extern te_errno te_string_append_buf(te_string *str, const char *buf,
 
 /*@ requires initialised: te_fc_string_init(str);
     assigns str->ptr, str->size;
-    ensures te_fc_string(str); */
+    ensures te_fc_string_init(str);
+    ensures \result == 0;
+    ensures \old(str->size) < size ==>
+      str->ptr != \null && \valid(str->ptr + (0 .. size - 1));
+    ensures \old(str->size) >= size ==> str->ptr == \old(str->ptr); */
 extern te_errno te_string_reserve(te_string *str, size_t size);
 
 /*@ requires initialised: te_fc_string_init(str);

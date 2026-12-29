@@ -89,4 +89,36 @@ extern char *tapi_file_create(size_t len, char *buf, bool random);
 extern int te_fc_unlink(const char *path);
 #define unlink(path_) te_fc_unlink(path_)
 
+/*@ requires ta == \null || te_fc_str(ta);
+    requires te_fc_str(filename);
+    requires \valid_read(specs);
+    assigns \nothing; */
+extern te_errno tapi_file_create_by_spec_ta(const char *ta,
+                                            const char *filename,
+                                            const tapi_file_chunk_spec *specs);
+
+/*@ requires ta == \null || te_fc_str(ta);
+    requires te_fc_str(template);
+    requires fmt_not_null: te_fc_str(filename_fmt);
+    assigns \nothing; */
+extern te_errno tapi_file_expand_kvpairs(const char *ta,
+                                         const char *template,
+                                         const char *posargs
+                                         [TE_EXPAND_MAX_POS_ARGS],
+                                         const te_kvpair_h *kvpairs,
+                                         const char *filename_fmt, ...);
+
+/*@ requires initialised: dest == \null || te_fc_string_init(dest);
+    requires te_fc_str(ta);
+    requires relname == \null || te_fc_str(relname);
+    assigns dest->ptr, dest->size, dest->len;
+    ensures dest != \null ==> te_fc_string(dest);
+    ensures \result == \null || te_fc_result_str(\result);
+    ensures dest != \null && \result != \null ==>
+      te_fc_string_set(dest) && \result == dest->ptr; */
+extern char *tapi_file_resolve_ta_pathname(te_string *dest,
+                                           const char *ta,
+                                           tapi_cfg_base_ta_dir base_dir,
+                                           const char *relname);
+
 #endif /* !__TE_FC_TAPI_FILE_H__ */

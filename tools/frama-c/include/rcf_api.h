@@ -23,4 +23,10 @@ extern te_errno rcf_ta_create_session(const char *ta_name, int *session);
     ensures \result == 0 ==> valid_read_string(buf); */
 extern te_errno rcf_get_ta_list(char *buf, size_t *len);
 
+/*@ requires te_fc_str(ta_name);
+    requires te_fc_str(rfile) && te_fc_str(lfile);
+    assigns \nothing; */
+extern te_errno rcf_ta_get_file(const char *ta_name, int session,
+                                const char *rfile, const char *lfile);
+
 #endif /* !__TE_FC_RCF_API_H__ */

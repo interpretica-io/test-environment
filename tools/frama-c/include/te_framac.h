@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 
 #include "te_defs.h"
 #include "te_errno.h"
@@ -50,7 +51,8 @@ extern int te_fc_jump;
  * the mocks: a mock that changes a string returns a pointer to some other
  * string in here.
  */
-extern char te_fc_pool[];
+#define TE_FC_POOL_SIZE (1UL << 40)
+extern char te_fc_pool[TE_FC_POOL_SIZE];
 
 /*
  * Terms used in the contracts. They are macros and not ACSL predicates:
@@ -65,7 +67,7 @@ extern char te_fc_pool[];
 /** A string which TAPI returned */
 #define te_fc_result_str(s_) \
     ((s_) != \null && valid_read_string(s_) && \
-     (\exists integer k_; 0 <= k_ && (s_) == &te_fc_pool[k_]))
+     (\exists integer k_; 0 <= k_ < TE_FC_POOL_SIZE && (s_) == &te_fc_pool[k_]))
 
 /** One more object can be created */
 #define te_fc_room(num_) \
@@ -358,17 +360,56 @@ extern void te_fc_free(void *ptr);
 extern int te_fc_strcmp(const char *s1, const char *s2);
 #define strcmp(s1_, s2_) te_fc_strcmp(s1_, s2_)
 
+/** The first n characters are the same, or the strings end before */
+/*@ axiomatic te_fc_string_starts {
+      predicate te_fc_same_strn{L}(char *s1, char *s2, integer n)
+        reads s1[0 .. n - 1], s2[0 .. n - 1];
+    } */
+
 /*@ requires te_fc_str(s1);
     requires te_fc_str(s2);
-    assigns \nothing; */
+    assigns \nothing;
+    ensures \result == 0 <==> te_fc_same_strn(s1, s2, n); */
 extern int te_fc_strncmp(const char *s1, const char *s2, size_t n);
 #define strncmp(s1_, s2_, n_) te_fc_strncmp(s1_, s2_, n_)
 
 /*@ requires te_fc_str(haystack);
     requires te_fc_str(needle);
     assigns \nothing;
-    ensures \result == \null || valid_read_string(\result); */
+    ensures \result == \null ||
+      (valid_read_string(\result) &&
+       \base_addr(\result) == \base_addr(haystack) &&
+       0 <= \result - haystack <= INT_MAX); */
 extern char *te_fc_strstr(const char *haystack, const char *needle);
 #define strstr(haystack_, needle_) te_fc_strstr(haystack_, needle_)
+
+/*
+ * Only for strings from TAPI: a call with NULL changes the string given
+ * before, and it is not known which one it was.
+ */
+/*@ requires from_tapi: str == \null || te_fc_result_str(str);
+    requires te_fc_str(delim);
+    assigns te_fc_pool[0 .. TE_FC_POOL_SIZE - 1];
+    ensures str != \null ==> valid_read_string(str) && strlen(str) < SIZE_MAX;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_fc_strtok(char *str, const char *delim);
+#define strtok(str_, delim_) te_fc_strtok(str_, delim_)
+
+/*@ requires te_fc_str(name);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_fc_getenv(const char *name);
+#define getenv(name_) te_fc_getenv(name_)
+
+/*@ requires te_fc_str(template) && \valid(template);
+    assigns template[0 ..];
+    ensures \result >= -1; */
+extern int te_fc_mkstemp(char *template);
+#define mkstemp(template_) te_fc_mkstemp(template_)
+
+/*@ requires valid_fd: fd >= 0;
+    assigns \nothing; */
+extern int te_fc_close(int fd);
+#define close(fd_) te_fc_close(fd_)
 
 #endif /* !__TE_FRAMAC_H__ */

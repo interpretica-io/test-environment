@@ -165,4 +165,11 @@ extern double test_get_double_param(int argc, char **argv, const char *name);
 #define test_get_double_param(args_...) \
     TE_FC_CALL(test_get_double_param(args_))
 
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern uintmax_t test_get_value_bin_unit_param(int argc, char **argv,
+                                               const char *name);
+#define test_get_value_bin_unit_param(args_...) \
+    TE_FC_CALL(test_get_value_bin_unit_param(args_))
+
 #endif /* !__TE_FC_TAPI_TEST_H__ */
