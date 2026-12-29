@@ -91,8 +91,8 @@ are proved with `-v`:
 
     ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
 
-Functions in headers of these suites are proved with `-f`. `truncate` takes
-several minutes, the others take a minute or less, `file_get_growing` two.
+Functions in headers of these suites are proved with `-f`. `truncate` and
+`file_get_growing` take several minutes, the others take a minute or two.
 
 ## What is covered
 
@@ -132,7 +132,11 @@ of success.
 - Memory is not tracked: neither `free()` twice nor a leak is found. Strings
   over a buffer of the caller (`TE_STRING_BUF_INIT()`) are not supported.
 - The contents of global variables and constant tables are not known to WP.
-- Contracts are trusted: that TAPI does what they say is not proved.
+- Contracts are trusted: that TAPI does what they say is not proved. Those of
+  the main calls on files, strings, jobs and RPC servers were compared with the
+  code by reading it, the others were not. If TAPI is changed, compare again.
+- Calls that do not wait for the result (`RCF_RPC_CALL`, `RCF_RPC_WAIT`) are not
+  described, a test with them is refused.
 - `char` is unsigned here, so that it is the same as `uint8_t` for WP.
 - WP keeps values of other types apart. TAPI and `memcpy()` are fine, but if
   the test itself writes an object through a pointer of one type and reads it

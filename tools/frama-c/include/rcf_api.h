@@ -20,7 +20,7 @@ extern te_errno rcf_ta_create_session(const char *ta_name, int *session);
 /*@ requires \valid(len);
     requires buffer_too_small: \valid(buf + (0 .. *len - 1));
     assigns buf[0 .. *len - 1], *len;
-    ensures \result == 0 ==> valid_read_string(buf); */
+    ensures \result == 0 && *len > 0 ==> valid_read_string(buf); */
 extern te_errno rcf_get_ta_list(char *buf, size_t *len);
 
 /*@ requires te_fc_str(ta_name);

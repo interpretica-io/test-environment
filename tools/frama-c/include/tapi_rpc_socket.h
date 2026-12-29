@@ -33,8 +33,6 @@
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_socket(rcf_rpc_server *rpcs, rpc_socket_domain domain,
                       rpc_socket_type type, rpc_socket_proto protocol);
@@ -46,8 +44,6 @@ extern int rpc_socket(rcf_rpc_server *rpcs, rpc_socket_domain domain,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_bind(rcf_rpc_server *rpcs, int s,
@@ -60,8 +56,6 @@ extern int rpc_bind(rcf_rpc_server *rpcs, int s,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_connect(rcf_rpc_server *rpcs, int s,
@@ -74,8 +68,6 @@ extern int rpc_connect(rcf_rpc_server *rpcs, int s,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_listen(rcf_rpc_server *rpcs, int s, int backlog);
@@ -90,8 +82,6 @@ extern int rpc_listen(rcf_rpc_server *rpcs, int s, int backlog);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_accept(rcf_rpc_server *rpcs, int s,
                       struct sockaddr *addr, socklen_t *addrlen);
@@ -109,8 +99,6 @@ extern int rpc_accept(rcf_rpc_server *rpcs, int s,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_shutdown(rcf_rpc_server *rpcs, int s, rpc_shut_how how);
@@ -122,9 +110,6 @@ extern int rpc_shutdown(rcf_rpc_server *rpcs, int s, rpc_shut_how how);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= len;
     ensures te_fc_rpcs_strict(rpcs); */
 extern ssize_t rpc_send(rcf_rpc_server *rpcs, int s, const void *buf,
                         size_t len, rpc_send_recv_flags flags);
@@ -138,9 +123,6 @@ extern ssize_t rpc_send(rcf_rpc_server *rpcs, int s, const void *buf,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= len;
     ensures te_fc_rpcs_strict(rpcs); */
 extern ssize_t rpc_recv(rcf_rpc_server *rpcs, int s, void *buf,
                         size_t len, rpc_send_recv_flags flags);
@@ -153,9 +135,6 @@ extern ssize_t rpc_recv(rcf_rpc_server *rpcs, int s, void *buf,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= len;
     ensures te_fc_rpcs_strict(rpcs); */
 extern ssize_t rpc_sendto(rcf_rpc_server *rpcs, int s, const void *buf,
                           size_t len, rpc_send_recv_flags flags,
@@ -170,8 +149,6 @@ extern ssize_t rpc_sendto(rcf_rpc_server *rpcs, int s, const void *buf,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_setsockopt(rcf_rpc_server *rpcs, int s, rpc_sockopt optname,
@@ -187,8 +164,6 @@ extern int rpc_setsockopt(rcf_rpc_server *rpcs, int s, rpc_sockopt optname,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_getsockname(rcf_rpc_server *rpcs, int s,
@@ -209,8 +184,6 @@ extern int rpc_getsockname(rcf_rpc_server *rpcs, int s,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_getpeername(rcf_rpc_server *rpcs, int s,
@@ -231,9 +204,6 @@ extern int rpc_getpeername(rcf_rpc_server *rpcs, int s,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= len;
     ensures te_fc_rpcs_strict(rpcs); */
 extern ssize_t rpc_recvfrom(rcf_rpc_server *rpcs, int s, void *buf,
                             size_t len, rpc_send_recv_flags flags,

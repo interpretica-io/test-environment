@@ -19,8 +19,6 @@
     assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result != RPC_NULL;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern rpc_dir_p rpc_opendir(rcf_rpc_server *rpcs, const char *path);
 #define rpc_opendir(args_...) TE_FC_CALL(rpc_opendir(args_))
@@ -31,8 +29,6 @@ extern rpc_dir_p rpc_opendir(rcf_rpc_server *rpcs, const char *path);
     assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
     ensures \result == \null ||
       (\valid(\result) && te_fc_str(\result->d_name));
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern rpc_dirent *rpc_readdir(rcf_rpc_server *rpcs, rpc_dir_p dirp);
 #define rpc_readdir(args_...) TE_FC_CALL(rpc_readdir(args_))
@@ -43,8 +39,6 @@ extern rpc_dirent *rpc_readdir(rcf_rpc_server *rpcs, rpc_dir_p dirp);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_closedir(rcf_rpc_server *rpcs, rpc_dir_p dirp);

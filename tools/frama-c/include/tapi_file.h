@@ -78,7 +78,7 @@ extern te_errno tapi_file_copy_ta(const char *ta_src, const char *src,
 extern te_errno tapi_file_ta_unlink_fmt(const char *ta,
                                         const char *path_fmt, ...);
 
-/*@ requires buf == \null || \valid((char *)buf + (0 .. len - 1));
+/*@ requires len == 0 || \valid(buf + (0 .. len - 1));
     assigns buf[0 .. len - 1];
     ensures \result == \null || te_fc_result_str(\result); */
 extern char *tapi_file_create(size_t len, char *buf, bool random);

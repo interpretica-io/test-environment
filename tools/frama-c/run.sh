@@ -187,6 +187,12 @@ check() {
         return 1
     fi
 
+    if grep -qE '\bRCF_RPC_(CALL|WAIT)\b' "$file"; then
+        echo "$file: calls that do not wait for the result are not" \
+             "supported" >&2
+        return 1
+    fi
+
     if [[ -n "$VERDICTS" ]]; then
         unjustified "$file" >&2 || return 1
     fi

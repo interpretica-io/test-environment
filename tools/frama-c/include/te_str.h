@@ -42,6 +42,7 @@ extern const char *te_str_empty_if_null(const char *str);
       strlen(\result) < SIZE_MAX; */
 extern const char *te_str_strip_prefix(const char *str, const char *prefix);
 
+/* It is taken for granted that the format can be printed */
 /*@ requires size > 0 && \valid(dst + (0 .. size - 1));
     requires fmt_not_null: te_fc_str(fmt);
     assigns dst[0 .. size - 1];

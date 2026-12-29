@@ -3,7 +3,12 @@
  * @brief Frama-C mocks: file and process calls over RPC
  *
  * A remote call jumps to the cleanup when it fails, unless the test awaits
- * the error (RPC_AWAIT_ERROR()); every call sets the expectation back.
+ * the error (RPC_AWAIT_ERROR()); every call sets the expectation back. Even
+ * an awaited error may end in a jump: this happens if something has failed
+ * before, for example in another thread.
+ *
+ * Numbers from the agent are not limited by what POSIX says about them, since
+ * the agent may be what is tested.
  *
  * Copyright (C) 2026 Interpretica. All rights reserved.
  */
@@ -24,8 +29,6 @@
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_open(rcf_rpc_server *rpcs, const char *path,
                     rpc_fcntl_flags flags, rpc_file_mode_flags mode);
@@ -37,8 +40,6 @@ extern int rpc_open(rcf_rpc_server *rpcs, const char *path,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_close(rcf_rpc_server *rpcs, int fd);
@@ -51,9 +52,6 @@ extern int rpc_close(rcf_rpc_server *rpcs, int fd);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= count;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_read(rcf_rpc_server *rpcs, int fd, void *buf,
                     size_t count);
@@ -66,9 +64,6 @@ extern int rpc_read(rcf_rpc_server *rpcs, int fd, void *buf,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= count;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_write(rcf_rpc_server *rpcs, int fd, const void *buf,
                      size_t count);
@@ -81,8 +76,6 @@ extern int rpc_write(rcf_rpc_server *rpcs, int fd, const void *buf,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_unlink(rcf_rpc_server *rpcs, const char *path);
@@ -95,8 +88,6 @@ extern int rpc_unlink(rcf_rpc_server *rpcs, const char *path);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_rename(rcf_rpc_server *rpcs, const char *path_old,
@@ -109,8 +100,6 @@ extern int rpc_rename(rcf_rpc_server *rpcs, const char *path_old,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_mkdir(rcf_rpc_server *rpcs, const char *path,
@@ -123,8 +112,6 @@ extern int rpc_mkdir(rcf_rpc_server *rpcs, const char *path,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_rmdir(rcf_rpc_server *rpcs, const char *path);
@@ -136,8 +123,6 @@ extern int rpc_rmdir(rcf_rpc_server *rpcs, const char *path);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_chmod(rcf_rpc_server *rpcs, const char *path,
@@ -150,8 +135,6 @@ extern int rpc_chmod(rcf_rpc_server *rpcs, const char *path,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_chown(rcf_rpc_server *rpcs, const char *path, int owner,
@@ -163,8 +146,6 @@ extern int rpc_chown(rcf_rpc_server *rpcs, const char *path, int owner,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern pid_t rpc_getpid(rcf_rpc_server *rpcs);
 #define rpc_getpid(args_...) TE_FC_CALL(rpc_getpid(args_))
@@ -174,11 +155,8 @@ extern pid_t rpc_getpid(rcf_rpc_server *rpcs);
     assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump,
             te_fc_jump;
     ensures \result >= -1;
-    ensures \result <= count;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_write_and_close(rcf_rpc_server *rpcs, int fd,
                                const void *buf, size_t count);
@@ -194,8 +172,6 @@ extern int rpc_write_and_close(rcf_rpc_server *rpcs, int fd,
     ensures \result <= 0;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_stat_func(rcf_rpc_server *rpcs, const char *path,
                          rpc_stat *buf);
@@ -208,8 +184,6 @@ extern int rpc_stat_func(rcf_rpc_server *rpcs, const char *path,
     ensures \result <= 0;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_access(rcf_rpc_server *rpcs, const char *path,
                       int mode);
@@ -223,8 +197,6 @@ extern int rpc_access(rcf_rpc_server *rpcs, const char *path,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_fstat(rcf_rpc_server *rpcs, int fd, rpc_stat *buf);
@@ -236,8 +208,6 @@ extern int rpc_fstat(rcf_rpc_server *rpcs, int fd, rpc_stat *buf);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern tarpc_off_t rpc_lseek(rcf_rpc_server *rpcs, int fd,
                              tarpc_off_t pos, rpc_lseek_mode mode);
@@ -249,8 +219,6 @@ extern tarpc_off_t rpc_lseek(rcf_rpc_server *rpcs, int fd,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_ftruncate(rcf_rpc_server *rpcs, int fd, tarpc_off_t length);
@@ -264,8 +232,6 @@ extern int rpc_ftruncate(rcf_rpc_server *rpcs, int fd, tarpc_off_t length);
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result >= 0 ==> te_fc_result_str(*pathname);
     ensures \result < 0 ==> *pathname == \null || te_fc_result_str(*pathname);
     ensures te_fc_rpcs_strict(rpcs); */
@@ -280,8 +246,6 @@ extern int rpc_mkstemp(rcf_rpc_server *rpcs, const char *template,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_ioctl(rcf_rpc_server *rpcs, int fd, rpc_ioctl_code request,
                      ...);
@@ -293,8 +257,6 @@ extern int rpc_ioctl(rcf_rpc_server *rpcs, int fd, rpc_ioctl_code request,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
     ensures \result <= 0;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_truncate(rcf_rpc_server *rpcs, const char *path,
@@ -308,9 +270,6 @@ extern int rpc_truncate(rcf_rpc_server *rpcs, const char *path,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= count;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_pread(rcf_rpc_server *rpcs, int fd, void *buf, size_t count,
                      tarpc_off_t offset);
@@ -323,9 +282,6 @@ extern int rpc_pread(rcf_rpc_server *rpcs, int fd, void *buf, size_t count,
     ensures \result >= -1;
     ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
       \result >= 0;
-    ensures awaited: \old(!rpcs->err_jump && !rpcs->iut_err_jump) ==>
-      te_fc_jump == 0;
-    ensures \result <= count;
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_pwrite(rcf_rpc_server *rpcs, int fd, const void *buf,
                       size_t count, off_t offset);
