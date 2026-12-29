@@ -3161,6 +3161,71 @@ rpc_rename(rcf_rpc_server *rpcs,
 }
 
 int
+rpc_chmod(rcf_rpc_server *rpcs, const char *path, rpc_file_mode_flags mode)
+{
+    tarpc_chmod_in  in;
+    tarpc_chmod_out out;
+
+    memset(&in, 0, sizeof(in));
+    memset(&out, 0, sizeof(out));
+
+    if (rpcs == NULL)
+    {
+        ERROR("%s(): Invalid RPC server handle", __FUNCTION__);
+        RETVAL_INT(chmod, -1);
+    }
+
+    if (path != NULL)
+    {
+        in.path.path_len = strlen(path) + 1;
+        in.path.path_val = (char *)strdup(path);
+    }
+    in.mode = mode;
+
+    rcf_rpc_call(rpcs, "chmod", &in, &out);
+
+    free(in.path.path_val);
+
+    CHECK_RETVAL_VAR_IS_ZERO_OR_MINUS_ONE(chmod, out.retval);
+    TAPI_RPC_LOG(rpcs, chmod, "%s, %s", "%d",
+                 path, file_mode_flags_rpc2str(mode), out.retval);
+    RETVAL_INT(chmod, out.retval);
+}
+
+int
+rpc_chown(rcf_rpc_server *rpcs, const char *path, int owner, int group)
+{
+    tarpc_chown_in  in;
+    tarpc_chown_out out;
+
+    memset(&in, 0, sizeof(in));
+    memset(&out, 0, sizeof(out));
+
+    if (rpcs == NULL)
+    {
+        ERROR("%s(): Invalid RPC server handle", __FUNCTION__);
+        RETVAL_INT(chown, -1);
+    }
+
+    if (path != NULL)
+    {
+        in.path.path_len = strlen(path) + 1;
+        in.path.path_val = (char *)strdup(path);
+    }
+    in.owner = owner;
+    in.group = group;
+
+    rcf_rpc_call(rpcs, "chown", &in, &out);
+
+    free(in.path.path_val);
+
+    CHECK_RETVAL_VAR_IS_ZERO_OR_MINUS_ONE(chown, out.retval);
+    TAPI_RPC_LOG(rpcs, chown, "%s, %d, %d", "%d",
+                 path, owner, group, out.retval);
+    RETVAL_INT(chown, out.retval);
+}
+
+int
 rpc_mkdir(rcf_rpc_server *rpcs, const char *path, rpc_file_mode_flags mode)
 {
     tarpc_mkdir_in  in;

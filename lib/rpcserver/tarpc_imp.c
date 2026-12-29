@@ -1319,6 +1319,24 @@ TARPC_FUNC(rename, {},
 }
 )
 
+/*-------------- chmod() --------------------------------*/
+TARPC_FUNC(chmod, {},
+{
+    TARPC_ENSURE_NOT_NULL(path);
+    MAKE_CALL(out->retval = func_ptr(in->path.path_val,
+                                     file_mode_flags_rpc2h(in->mode)));
+}
+)
+
+/*-------------- chown() --------------------------------*/
+TARPC_FUNC(chown, {},
+{
+    TARPC_ENSURE_NOT_NULL(path);
+    MAKE_CALL(out->retval = func_ptr(in->path.path_val,
+                                     (uid_t)in->owner, (gid_t)in->group));
+}
+)
+
 /*-------------- mkdir() --------------------------------*/
 TARPC_FUNC(mkdir, {},
 {

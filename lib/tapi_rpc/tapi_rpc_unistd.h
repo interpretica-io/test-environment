@@ -1399,6 +1399,32 @@ extern ssize_t rpc_readlink(rcf_rpc_server *rpcs, const char *path, char *buf,
 extern int rpc_unlink(rcf_rpc_server *rpcs, const char *path);
 
 /**
+ * Change the mode of a file (chmod()).
+ *
+ * @param rpcs      RPC server
+ * @param path      Path of the file
+ * @param mode      New permission bits (set-user-ID and set-group-ID
+ *                  included)
+ *
+ * @return  -1 in the case of failure or 0 on success
+ */
+extern int rpc_chmod(rcf_rpc_server *rpcs,
+                     const char *path, rpc_file_mode_flags mode);
+
+/**
+ * Change the owner and group of a file (chown()).
+ *
+ * @param rpcs      RPC server
+ * @param path      Path of the file
+ * @param owner     New owner's user ID, @c -1 to keep it
+ * @param group     New group ID, @c -1 to keep it
+ *
+ * @return  -1 in the case of failure or 0 on success
+ */
+extern int rpc_chown(rcf_rpc_server *rpcs, const char *path,
+                     int owner, int group);
+
+/**
  * Create a directory.
  *
  * @param rpcs      RPC server
