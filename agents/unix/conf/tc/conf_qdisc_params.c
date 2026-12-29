@@ -807,6 +807,21 @@ static clsact_param clsact_param_list[] = {
     },
 };
 
+/*
+ * A netem parameter changed while the qdisc is enabled goes to the kernel
+ * at once (it used to wait for the next enable, so a test that changed
+ * the delay of an enabled netem kept the old one).
+ */
+static te_errno
+netem_apply_if_enabled(const char *if_name, te_errno rc)
+{
+    struct rtnl_qdisc *qdisc = conf_tc_internal_get_qdisc(if_name);
+
+    if (rc != 0 || qdisc == NULL || rtnl_tc_get_handle(TC_CAST(qdisc)) == 0)
+        return rc;
+    return conf_tc_internal_qdisc_enable(if_name);
+}
+
 /* See the description in conf_qdisc_params.h */
 te_errno
 conf_qdisc_param_set(unsigned int gid, const char *oid,
@@ -835,7 +850,8 @@ conf_qdisc_param_set(unsigned int gid, const char *oid,
             {
                 if (strcmp(netem_params[i].name, param) != 0)
                     continue;
-                return set_netem_value_with_qdisc(qdisc, netem_params + i, value);
+                return netem_apply_if_enabled(if_name,
+                           set_netem_value_with_qdisc(qdisc, netem_params + i, value));
             }
             break;
         }
@@ -905,7 +921,8 @@ conf_qdisc_param_add(unsigned int gid, const char *oid,
             {
                 if (strcmp(netem_params[i].name, param) != 0)
                     continue;
-                return set_netem_value_with_qdisc(qdisc, netem_params + i, value);
+                return netem_apply_if_enabled(if_name,
+                           set_netem_value_with_qdisc(qdisc, netem_params + i, value));
             }
             break;
 
@@ -1064,7 +1081,7 @@ conf_qdisc_param_del(unsigned int gid, const char *oid,
                 /* netem's own default queue is 1000 packets */
                 netem_params[i].set(nl_qdisc,
                                     strcmp(param, "limit") == 0 ? 1000 : 0);
-                return 0;
+                return netem_apply_if_enabled(if_name, 0);
             }
             break;
 
