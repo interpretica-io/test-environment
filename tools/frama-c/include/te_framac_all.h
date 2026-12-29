@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file
+ * @brief Frama-C mocks: all of them
+ *
+ * To be included before a test (gcc -include). An installed TE header
+ * includes its neighbours directly and not the mocks, so the mocks have
+ * to come first. tapi_test.h is not here: it depends on macros the test
+ * defines before including it.
+ *
+ * Copyright (C) 2026 Interpretica. All rights reserved.
+ */
+
+#ifndef __TE_FRAMAC_ALL_H__
+#define __TE_FRAMAC_ALL_H__
+
+#include "te_config.h"
+
+#include "te_framac.h"
+#include "logger_api.h"
+#include "te_log_stack.h"
+#include "te_sleep.h"
+#include "te_vector.h"
+#include "te_alloc.h"
+#include "te_bufs.h"
+#include "te_string.h"
+#include "te_mi_log.h"
+#include "tapi_jmp.h"
+#include "tapi_test_log.h"
+#include "conf_api.h"
+#include "rcf_rpc.h"
+#include "tapi_rpc_unistd.h"
+#include "tapi_rpc_socket.h"
+#include "tapi_job.h"
+#include "tapi_job_factory_rpc.h"
+#include "tapi_job_factory_cfg.h"
+#include "tapi_file.h"
+#include "tapi_mem.h"
+
+#endif /* !__TE_FRAMAC_ALL_H__ */

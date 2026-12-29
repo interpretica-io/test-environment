@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file
+ * @brief Frama-C mocks: dynamic strings
+ *
+ * Copyright (C) 2026 Interpretica. All rights reserved.
+ */
+
+#ifndef __TE_FC_STRING_H__
+#define __TE_FC_STRING_H__
+
+#define te_string_reset te_fc_real_te_string_reset
+#define te_string_move  te_fc_real_te_string_move
+#define te_string_value te_fc_real_te_string_value
+#include_next "te_string.h"
+#undef te_string_reset
+#undef te_string_move
+#undef te_string_value
+
+#include "te_framac.h"
+
+/**
+ * An initialised string with memory of its own. Strings over a buffer of
+ * the caller (TE_STRING_BUF_INIT() and the like) are not modelled.
+ */
+#define te_fc_string_init(s_) \
+    (\valid(s_) && !(s_)->ext_buf && \
+     (s_)->free_func == &te_string_free_heap)
+
+/** The same with known contents */
+#define te_fc_string(s_) \
+    (te_fc_string_init(s_) && \
+     ((s_)->ptr == \null || valid_read_string((s_)->ptr)))
+
+/** The same after something was put into it */
+#define te_fc_string_set(s_) \
+    (te_fc_string(s_) && te_fc_result_str((s_)->ptr))
+
+/*@ requires initialised: te_fc_string_init(str);
+    requires fmt_not_null: te_fc_str(fmt);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_set(str); */
+extern void te_string_append(te_string *str, const char *fmt, ...);
+
+/*@ requires initialised: te_fc_string_init(str);
+    requires fmt_not_null: te_fc_str(fmt);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_set(str); */
+extern te_errno te_string_append_chk(te_string *str, const char *fmt, ...);
+
+/*@ requires initialised: str == \null || te_fc_string_init(str);
+    requires buf == \null || len == 0 || \valid_read(buf + (0 .. len - 1));
+    assigns str->ptr, str->size, str->len;
+    ensures str != \null && len == 0 ==>
+      str->ptr == \old(str->ptr) && str->len == \old(str->len);
+    ensures str != \null && len > 0 ==>
+      te_fc_string_set(str); */
+extern te_errno te_string_append_buf(te_string *str, const char *buf,
+                                     size_t len);
+
+/*@ requires initialised: te_fc_string_init(str);
+    assigns str->ptr, str->size;
+    ensures te_fc_string(str); */
+extern te_errno te_string_reserve(te_string *str, size_t size);
+
+/*@ requires initialised: te_fc_string_init(str);
+    assigns str->ptr, str->len;
+    ensures str->len == 0;
+    ensures te_fc_string(str);
+    ensures \old(str->ptr) == \null <==> str->ptr == \null;
+    ensures str->ptr != \null ==> te_fc_result_str(str->ptr); */
+extern void te_string_reset(te_string *str);
+
+/*@ requires initialised: str == \null || te_fc_string_init(str);
+    assigns str->ptr, str->size, str->len;
+    ensures str != \null ==>
+      str->ptr == \null && str->size == 0 && str->len == 0; */
+extern void te_string_free(te_string *str);
+
+/*@ requires initialised: str == \null || te_fc_string(str);
+    assigns \nothing;
+    ensures \result != \null && valid_read_string(\result);
+    ensures str != \null && str->ptr != \null ==> \result == str->ptr; */
+extern const char *te_string_value(const te_string *str);
+
+/*@ requires \valid(dest);
+    requires initialised: te_fc_string(src);
+    requires \separated(dest, src);
+    assigns *dest, src->ptr, src->size, src->len;
+    ensures *dest == \old(src->ptr);
+    ensures src->ptr == \null && src->size == 0 && src->len == 0; */
+extern void te_string_move(char **dest, te_string *src);
+
+/*@ requires fmt_not_null: te_fc_str(fmt);
+    assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern char *te_string_fmt(const char *fmt, ...);
+
+#endif /* !__TE_FC_STRING_H__ */

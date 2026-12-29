@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file
+ * @brief Frama-C mocks: test body and parameters
+ *
+ * Copyright (C) 2026 Interpretica. All rights reserved.
+ */
+
+#ifndef __TE_FC_TAPI_TEST_H__
+#define __TE_FC_TAPI_TEST_H__
+
+#include_next "tapi_test.h"
+
+#include "te_framac_all.h"
+
+/*@ assigns te_fc_jump,
+            te_fc_rpcs_num, te_fc_rpcs_owed,
+            te_fc_factories_num, te_fc_factories_owed,
+            te_fc_jobs_num, te_fc_jobs_owed,
+            te_fc_mi_num, te_fc_mi_owed;
+    ensures te_fc_jump == 0;
+    ensures te_fc_rpcs_num == 0 && te_fc_rpcs_owed == 0;
+    ensures te_fc_factories_num == 0 && te_fc_factories_owed == 0;
+    ensures te_fc_jobs_num == 0 && te_fc_jobs_owed == 0;
+    ensures te_fc_mi_num == 0 && te_fc_mi_owed == 0; */
+extern void te_fc_test_start(void);
+
+/*@ requires leaked_rpc_server: te_fc_rpcs_owed == 0;
+    requires leaked_job: te_fc_jobs_owed == 0;
+    requires leaked_job_factory: te_fc_factories_owed == 0;
+    requires leaked_mi_logger: te_fc_mi_owed == 0;
+    assigns \nothing; */
+extern void te_fc_test_end(void);
+
+/* argc and argv are not shifted: the parameters do not depend on them */
+#undef TEST_START
+#define TEST_START \
+    int rc;                                                         \
+    int result = EXIT_FAILURE;                                      \
+    TEST_START_VARS                                                 \
+                                                                    \
+    UNUSED(rc);                                                     \
+    UNUSED(argc);                                                   \
+    UNUSED(argv);                                                   \
+    te_fc_test_start();                                             \
+    TE_FC_NEXT_SCOPE                                                \
+    TEST_START_SPECIFIC;                                            \
+    TE_FC_NEXT_SCOPE                                                \
+    TEST_STEP_RESET()
+
+#undef TEST_END
+#define TEST_END \
+cleanup_specific:                                                   \
+    TEST_END_SPECIFIC;                                              \
+    te_fc_test_end();                                               \
+    return result
+
+/*
+ * The label of the cleanup, this is where jumps change their meaning.
+ * That is why "goto cleanup" is not to be written in a test.
+ */
+#define cleanup TE_FC_NEXT_SCOPE te_fc_cleanup
+
+#undef CHECK_RC
+#define CHECK_RC(expr_) \
+    do {                                                            \
+        if ((expr_) != 0)                                           \
+            TEST_STOP;                                              \
+    } while (0)
+
+#undef CHECK_RC_VERDICT
+#define CHECK_RC_VERDICT(expr_, verdict_...) \
+    do {                                                            \
+        if ((expr_) != 0)                                           \
+            TEST_FAIL(verdict_);                                    \
+    } while (0)
+
+#undef CHECK_RC_ARTIFACT
+#define CHECK_RC_ARTIFACT(expr_, artifact_...) \
+    do {                                                            \
+        if ((expr_) != 0)                                           \
+        {                                                           \
+            TEST_ARTIFACT(artifact_);                               \
+            TEST_STOP;                                              \
+        }                                                           \
+    } while (0)
+
+#undef CLEANUP_CHECK_RC
+#define CLEANUP_CHECK_RC(expr_) \
+    do {                                                            \
+        if ((expr_) != 0)                                           \
+            result = EXIT_FAILURE;                                  \
+    } while (0)
+
+/*
+ * Parameters. If a mandatory one is missing or malformed the test is
+ * terminated.
+ */
+
+/*@ requires te_fc_str(name);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern const char *test_find_param(int argc, char *argv[], const char *name);
+
+/*@ requires te_fc_str(name);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern const char *test_get_param(int argc, char *argv[], const char *name);
+
+/*@ requires te_fc_str(name);
+    requires \valid_read(maps);
+    assigns te_fc_jump;
+    ensures in_map: te_fc_jump == 0 ==>
+      \exists integer i; 0 <= i && \result == maps[i].num_val &&
+        (\forall integer j; 0 <= j <= i ==> maps[j].str_val != \null); */
+extern int test_get_enum_param(int argc, char **argv, const char *name,
+                               const struct param_map_entry *maps);
+#define test_get_enum_param(args_...) TE_FC_CALL(test_get_enum_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0 ==> te_fc_result_str(\result); */
+extern const char *test_get_string_param(int argc, char **argv,
+                                         const char *name);
+#define test_get_string_param(args_...) \
+    TE_FC_CALL(test_get_string_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0 ==>
+      \result == \null || te_fc_result_str(\result); */
+extern const char *test_get_opt_string_param(int argc, char **argv,
+                                             const char *name);
+#define test_get_opt_string_param(args_...) \
+    TE_FC_CALL(test_get_opt_string_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern int test_get_int_param(int argc, char **argv, const char *name);
+#define test_get_int_param(args_...) TE_FC_CALL(test_get_int_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern unsigned int test_get_uint_param(int argc, char **argv,
+                                        const char *name);
+#define test_get_uint_param(args_...) TE_FC_CALL(test_get_uint_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern int64_t test_get_int64_param(int argc, char **argv,
+                                    const char *name);
+#define test_get_int64_param(args_...) TE_FC_CALL(test_get_int64_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern uint64_t test_get_uint64_param(int argc, char **argv,
+                                      const char *name);
+#define test_get_uint64_param(args_...) \
+    TE_FC_CALL(test_get_uint64_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0 ==> \is_finite(\result); */
+extern double test_get_double_param(int argc, char **argv, const char *name);
+#define test_get_double_param(args_...) \
+    TE_FC_CALL(test_get_double_param(args_))
+
+#endif /* !__TE_FC_TAPI_TEST_H__ */
