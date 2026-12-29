@@ -3,6 +3,7 @@
 
 tests = [
     'append',
+    'chmod_chown',
     'ioctl_blkflsbuf',
     'mkdir',
     'pread_pwrite',
