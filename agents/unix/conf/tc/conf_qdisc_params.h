@@ -103,6 +103,13 @@ extern te_errno conf_qdisc_param_list(unsigned int gid, const char *oid,
 extern void conf_qdisc_tbf_params_free(void);
 
 /**
+ * Forget the TBF parameters kept for an interface (its qdisc changes kind).
+ *
+ * @param ifname    interface name
+ */
+extern void conf_qdisc_tbf_params_forget(const char *ifname);
+
+/**
  * Free TC qdisc clsact parameters objects.
  */
 extern void conf_qdisc_clsact_params_free(void);

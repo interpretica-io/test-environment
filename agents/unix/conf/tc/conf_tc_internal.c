@@ -202,6 +202,44 @@ conf_tc_internal_get_qdisc(const char *if_name)
 
 /* See the description in conf_tc_internal.h */
 te_errno
+conf_tc_internal_qdisc_reset(const char *if_name)
+{
+    int if_index = conf_net_if_wrapper_if_nametoindex(if_name);
+    struct rtnl_qdisc *qdisc;
+    qdisc_context_node *qdisc_ctx = NULL;
+
+    qdisc = conf_tc_internal_get_qdisc(if_name);
+    if (qdisc != NULL && rtnl_tc_get_handle(TC_CAST(qdisc)) != 0)
+    {
+        te_errno rc = conf_tc_internal_qdisc_disable(if_name);
+
+        if (rc != 0)
+            return rc;
+    }
+
+    if ((qdisc = rtnl_qdisc_alloc()) == NULL)
+        return TE_RC(TE_TA_UNIX, TE_ENOMEM);
+    rtnl_tc_set_ifindex(TC_CAST(qdisc), if_index);
+
+    SLIST_FOREACH(qdisc_ctx, &qdiscs, links)
+    {
+        if (rtnl_tc_get_ifindex(TC_CAST(qdisc_ctx->qdisc)) == if_index)
+        {
+            rtnl_qdisc_put(qdisc_ctx->qdisc);
+            qdisc_ctx->qdisc = qdisc;
+            return 0;
+        }
+    }
+
+    qdisc_ctx = TE_ALLOC(sizeof(*qdisc_ctx));
+    qdisc_ctx->qdisc = qdisc;
+    qdisc_ctx->id = ++last_id;
+    SLIST_INSERT_HEAD(&qdiscs, qdisc_ctx, links);
+    return 0;
+}
+
+/* See the description in conf_tc_internal.h */
+te_errno
 conf_tc_internal_nl_error2te_errno(int nl_error)
 {
     /* libnl function return negative error */
@@ -231,6 +269,13 @@ conf_tc_internal_qdisc_enable(const char *if_name)
 
     if ((qdisc = conf_tc_internal_get_qdisc(if_name)) == NULL)
         return TE_RC(TE_TA_UNIX, TE_ENOENT);
+
+    /* Rollback may enable a qdisc whose kind is already gone */
+    if (rtnl_tc_get_kind(TC_CAST(qdisc)) == NULL)
+    {
+        WARN("Cannot enable a qdisc without a kind on %s", if_name);
+        return TE_RC(TE_TA_UNIX, TE_ENOENT);
+    }
 
     if (strcmp(rtnl_tc_get_kind(TC_CAST(qdisc)), "clsact") == 0)
     {
@@ -264,6 +309,14 @@ conf_tc_internal_qdisc_disable(const char *if_name)
 
     if ((qdisc = conf_tc_internal_get_qdisc(if_name)) == NULL)
         return TE_RC(TE_TA_UNIX, TE_ENOENT);
+
+    /*
+     * Nothing was enabled since the last reset. Configurator may disable
+     * a qdisc twice on rollback, and libnl aborts the agent when asked to
+     * delete a qdisc without a parent.
+     */
+    if (rtnl_tc_get_parent(TC_CAST(qdisc)) == 0)
+        return 0;
 
     rtnl_tc_set_handle(TC_CAST(qdisc), 0);
     rc = rtnl_qdisc_delete(conf_tc_internal_get_sock(), qdisc);

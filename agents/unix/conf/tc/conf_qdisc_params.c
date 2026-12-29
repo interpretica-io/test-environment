@@ -1051,6 +1051,23 @@ conf_qdisc_param_del(unsigned int gid, const char *oid,
     qdisc_kind = conf_qdisc_get_kind(nl_qdisc);
     switch (qdisc_kind)
     {
+        case CONF_QDISC_NETEM:
+            /*
+             * A deleted parameter is back to netem's default (0): it used
+             * to stay in the agent's qdisc, so a loss a test set and
+             * Configurator rolled back went on into the next tests.
+             */
+            for (i = 0; i < TE_ARRAY_LEN(netem_params); i++)
+            {
+                if (strcmp(netem_params[i].name, param) != 0)
+                    continue;
+                /* netem's own default queue is 1000 packets */
+                netem_params[i].set(nl_qdisc,
+                                    strcmp(param, "limit") == 0 ? 1000 : 0);
+                return 0;
+            }
+            break;
+
         case CONF_QDISC_CLSACT:
             for (i = 0; i < TE_ARRAY_LEN(clsact_param_list); i++)
             {
@@ -1130,6 +1147,19 @@ conf_qdisc_param_list(unsigned int gid, const char *oid,
 
     *list = list_out.ptr;
     return 0;
+}
+
+/* See the description in conf_qdisc_params.h */
+void
+conf_qdisc_tbf_params_forget(const char *ifname)
+{
+    struct tbf_params *params = conf_qdisc_tbf_params_get(ifname);
+
+    if (params != NULL)
+    {
+        LIST_REMOVE(params, next);
+        free(params);
+    }
 }
 
 /* See the description in conf_qdisc_params.h */
