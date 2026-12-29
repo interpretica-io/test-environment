@@ -1401,6 +1401,44 @@ rsrc_lock_name(const char *name)
     return name;
 }
 
+/*
+ * Network namespace of the agent, when it is not the host's: an interface
+ * is a device of its namespace, so wan0 of one namespace and wan0 of
+ * another are different resources (two agents in their own namespaces on
+ * one host failed with "Failed to acquire exclusive lock"). Empty in the
+ * initial namespace, or when the host's cannot be read: the lock is then
+ * what it always was.
+ */
+static const char *
+rsrc_lock_netns_suffix(const char *lock_name)
+{
+#ifdef __linux__
+    static char suffix[48];
+    static bool done = false;
+    struct stat self;
+    struct stat init;
+
+    if (strcmp_start("interface:", lock_name) != 0)
+        return "";
+    if (!done)
+    {
+        done = true;
+        suffix[0] = '\0';
+        if (stat("/proc/self/ns/net", &self) == 0 &&
+            stat("/proc/1/ns/net", &init) == 0 &&
+            (self.st_ino != init.st_ino || self.st_dev != init.st_dev))
+        {
+            snprintf(suffix, sizeof(suffix), "@netns%llu",
+                     (unsigned long long)self.st_ino);
+        }
+    }
+    return suffix;
+#else
+    UNUSED(lock_name);
+    return "";
+#endif
+}
+
 /**
  * Generate path to lock requested resource.
  *
@@ -1414,13 +1452,14 @@ static char *
 rsrc_lock_path(const char *name, char *path, size_t pathlen)
 {
     const char     *lock_name = rsrc_lock_name(name);
+    const char     *netns = rsrc_lock_netns_suffix(lock_name);
     unsigned int    i;
 
-    if (snprintf(path, pathlen, "%s/te_ta_lock_%s",
-                 te_lockdir, lock_name) >= (int)pathlen)
+    if (snprintf(path, pathlen, "%s/te_ta_lock_%s%s",
+                 te_lockdir, lock_name, netns) >= (int)pathlen)
     {
-        ERROR("Too long pathname for lock: %s/te_ta_lock_%s",
-              te_lockdir, lock_name);
+        ERROR("Too long pathname for lock: %s/te_ta_lock_%s%s",
+              te_lockdir, lock_name, netns);
         return NULL;
     }
 
