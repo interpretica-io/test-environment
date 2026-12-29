@@ -223,6 +223,45 @@ static const ta_job_manager_t ta_job_manager_initializer = {
     .thread_is_running = false,
 };
 
+/*
+ * Jobs outlived the process that started them: a test's RPC server was
+ * destroyed, or the agent shut down, and every job still running was
+ * reparented to init with its ports and files (a gateway left by a failed
+ * test answered the next tests). Each manager is remembered with the
+ * process that made it, and at that process's exit its running jobs are
+ * stopped. A forked child (a new RPC server, a helper) inherits the list
+ * but must not stop its parent's jobs when it exits, hence the pid.
+ */
+#define MAX_EXIT_MANAGERS 8
+static ta_job_manager_t *exit_managers[MAX_EXIT_MANAGERS];
+static pid_t exit_managers_owner = (pid_t)-1;
+static unsigned int n_exit_managers = 0;
+
+static te_errno proc_kill(pid_t pid, int signo, int term_timeout_ms,
+                          bool group);
+
+static void
+stop_jobs_at_exit(void)
+{
+    unsigned int i;
+    ta_job_t *job;
+
+    if (getpid() != exit_managers_owner)
+        return;
+
+    for (i = 0; i < n_exit_managers; i++)
+    {
+        LIST_FOREACH(job, &exit_managers[i]->all_jobs, next)
+        {
+            if (job->pid <= 0)
+                continue;
+            (void)proc_kill(job->pid, SIGTERM, 1000,
+                            job->stop_group || getpgid(job->pid) == job->pid);
+            job->pid = (pid_t)-1;
+        }
+    }
+}
+
 /* See description in ta_job.h */
 te_errno
 ta_job_manager_init(ta_job_manager_t **manager)
@@ -231,6 +270,19 @@ ta_job_manager_init(ta_job_manager_t **manager)
 
     *result = ta_job_manager_initializer;
     *manager = result;
+
+    if (exit_managers_owner != getpid())
+    {
+        /* First manager of this process (or of a forked child) */
+        exit_managers_owner = getpid();
+        n_exit_managers = 0;
+        if (atexit(stop_jobs_at_exit) != 0)
+            WARN("Jobs will not be stopped at exit: atexit() failed");
+    }
+    if (n_exit_managers < MAX_EXIT_MANAGERS)
+        exit_managers[n_exit_managers++] = result;
+    else
+        WARN("Too many job managers: jobs of this one are not stopped at exit");
 
     return 0;
 }
