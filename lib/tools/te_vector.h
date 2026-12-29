@@ -478,7 +478,7 @@ extern void te_vec_remove(te_vec *vec, size_t start_index, size_t count);
 static inline void
 te_vec_remove_index(te_vec *vec, size_t index)
 {
-    return te_vec_remove(vec, index, 1);
+    te_vec_remove(vec, index, 1);
 }
 
 /**
