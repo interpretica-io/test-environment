@@ -23,6 +23,8 @@
 #include "conf_net_if_wrapper.h"
 
 #include <netlink/route/qdisc/netem.h>
+#include <errno.h>
+#include <stdlib.h>
 #include <netlink/route/qdisc/tbf.h>
 
 typedef int (*netem_getter)(struct rtnl_qdisc *);
@@ -185,15 +187,39 @@ prob_val2str(int value, char *string)
     return 0;
 }
 
+/*
+ * A probability as TAPI sends it ("1.00%"; tapi_cfg_netem.c), or as a
+ * fraction ("0.01"). nl_prob2int() is not used: it takes any value up to
+ * 1 for a fraction even with a percent sign, so "1.00%" was 100 % and
+ * "0.50%" 50 % (a netem loss of 1 % cut the agent off its own link).
+ */
 static te_errno
 prob_str2val(const char *string, int *value)
 {
-    long result = nl_prob2int(string);
+    char *end = NULL;
+    double prob;
 
-    if (result < 0)
-        return conf_tc_internal_nl_error2te_errno((int) result);
+    errno = 0;
+    prob = strtod(string, &end);
+    if (end == string || errno != 0)
+        return TE_RC(TE_TA_UNIX, TE_EINVAL);
 
-    *value = (int) result;
+    if (*end == '%')
+    {
+        prob /= 100.0;
+        end++;
+    }
+    else if (prob > 1.0)
+    {
+        /* As nl_prob2int(): a value over 1 without a sign is percent */
+        prob /= 100.0;
+    }
+
+    if (*end != '\0' || prob < 0.0 || prob > 1.0)
+        return TE_RC(TE_TA_UNIX, TE_EINVAL);
+
+    *value = (int)(prob >= 1.0 ? (uint32_t)NL_PROB_MAX :
+                                (uint32_t)(prob * (double)NL_PROB_MAX + 0.5));
     return 0;
 }
 
