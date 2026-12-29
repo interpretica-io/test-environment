@@ -1251,6 +1251,33 @@ TARPC_FUNC(te_fstat64, {},
 }
 )
 
+/*
+ * stat() by path. The RPC was declared and called by rpc_stat_func(), but
+ * no agent had it ("Unsupported RPC 'te_stat'").
+ */
+int
+te_stat(tarpc_lib_flags lib_flags, const char *path, rpc_stat *rpcbuf)
+{
+    struct stat buf;
+
+    UNUSED(lib_flags);
+
+    memset(&buf, 0, sizeof(buf));
+    if (stat(path, &buf) < 0)
+        return -1;
+
+    FSTAT_COPY(rpcbuf, buf);
+    return 0;
+}
+
+TARPC_FUNC(te_stat, {},
+{
+    TARPC_ENSURE_NOT_NULL(path);
+    MAKE_CALL(out->retval = func(in->common.lib_flags, in->path.path_val,
+                                 &out->buf));
+}
+)
+
 #undef FSTAT_COPY
 
 #ifndef TE_POSIX_FS_PROVIDED
@@ -1289,6 +1316,24 @@ TARPC_FUNC(rename, {},
     TARPC_ENSURE_NOT_NULL(path_new);
     MAKE_CALL(out->retval = func_ptr(in->path_old.path_old_val,
                                      in->path_new.path_new_val));
+}
+)
+
+/*-------------- chmod() --------------------------------*/
+TARPC_FUNC(chmod, {},
+{
+    TARPC_ENSURE_NOT_NULL(path);
+    MAKE_CALL(out->retval = func_ptr(in->path.path_val,
+                                     file_mode_flags_rpc2h(in->mode)));
+}
+)
+
+/*-------------- chown() --------------------------------*/
+TARPC_FUNC(chown, {},
+{
+    TARPC_ENSURE_NOT_NULL(path);
+    MAKE_CALL(out->retval = func_ptr(in->path.path_val,
+                                     (uid_t)in->owner, (gid_t)in->group));
 }
 )
 

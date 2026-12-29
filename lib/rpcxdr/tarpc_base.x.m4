@@ -842,6 +842,27 @@ struct tarpc_rename_out {
     tarpc_int            retval;
 };
 
+/* chmod() */
+struct tarpc_chmod_in {
+    struct tarpc_in_arg common;
+
+    char                path<>;
+    tarpc_int           mode;       /**< rpc_file_mode_flags */
+};
+
+typedef struct tarpc_int_retval_out tarpc_chmod_out;
+
+/* chown() */
+struct tarpc_chown_in {
+    struct tarpc_in_arg common;
+
+    char                path<>;
+    tarpc_int           owner;      /**< -1: unchanged */
+    tarpc_int           group;      /**< -1: unchanged */
+};
+
+typedef struct tarpc_int_retval_out tarpc_chown_out;
+
 /* mkdir() */
 struct tarpc_mkdir_in {
     struct tarpc_in_arg common;
@@ -5620,6 +5641,8 @@ program tarpc
         RPC_DEF(readlink)
         RPC_DEF(unlink)
         RPC_DEF(rename)
+        RPC_DEF(chmod)
+        RPC_DEF(chown)
         RPC_DEF(mkdir)
         RPC_DEF(mkdirp)
         RPC_DEF(rmdir)
