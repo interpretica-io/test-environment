@@ -105,7 +105,7 @@ and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
 all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
-`tc_operation_add_get`, `tc_operation_del` and `tc_actualize_unregistered` from
+`tc_operation_add_get`, `tc_operation_del`, `tc_operation_find` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
 from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`

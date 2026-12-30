@@ -28,6 +28,8 @@ extern void *tapi_malloc(size_t size);
     ensures \valid((char *)\result + (0 .. nmemb * size - 1));
     ensures \forall integer i; 0 <= i < nmemb * size ==>
       ((char *)\result)[i] == 0;
+    ensures flags: size == sizeof(bool) ==>
+      \valid((bool *)\result + (0 .. nmemb - 1));
     ensures pointers: size == sizeof(char *) ==>
       \valid((char **)\result + (0 .. nmemb - 1));
     ensures csaps: size == sizeof(rcf_trpoll_csap) ==>
