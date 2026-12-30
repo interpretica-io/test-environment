@@ -51,4 +51,24 @@ extern char *te_file_extract_glob(const char *filename, const char *pattern,
     assigns \nothing; */
 extern te_errno te_unlink_fmt(const char *fmt, ...);
 
+/*@ requires fmt_not_null: te_fc_str(path_fmt);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_readlink_fmt(const char *path_fmt, ...);
+
+/* The one of libc has no contract */
+/*@ requires te_fc_str(template) && \valid(template + (0 .. strlen(template)));
+    assigns template[0 .. strlen(template) - 1];
+    ensures \result == \null || \result == template;
+    ensures te_fc_str(template); */
+extern char *te_fc_mkdtemp(char *template);
+#define mkdtemp(template_) te_fc_mkdtemp(template_)
+
+/* The contract of libc does not tell that errno is changed */
+/*@ requires te_fc_str(path);
+    assigns \result, errno;
+    ensures \result >= -1; */
+extern long te_fc_pathconf(const char *path, int name);
+#define pathconf(path_, name_) te_fc_pathconf(path_, name_)
+
 #endif /* !__TE_FC_TE_FILE_H__ */

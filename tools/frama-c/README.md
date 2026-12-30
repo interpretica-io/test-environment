@@ -103,13 +103,14 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
 `expand_filters`, `expand_list`, `extract_glob`, `file`, `strpbrk_balanced` and
 all of `timer` from `suites/selftest/ts/tools`,
-`poll_null_csaps` and `poll_zero_csaps` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
+`poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
 from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
-from `suites/selftest/ts/tools` need `-t`, too.
+from `suites/selftest/ts/tools` need `-t`, too. `hexdump` and `readlink` from
+`suites/selftest/ts/tools` need `-t`, too.
 
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.

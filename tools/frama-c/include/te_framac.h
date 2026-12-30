@@ -431,6 +431,13 @@ extern int te_fc_mkstemp(char *template);
 extern int te_fc_close(int fd);
 #define close(fd_) te_fc_close(fd_)
 
+/* It is an inline function with a loop inside, WP cannot see through it */
+/*@ requires min <= max;
+    assigns \nothing;
+    ensures min <= \result <= max; */
+extern int te_fc_rand_range(int min, int max);
+#define rand_range(min_, max_) te_fc_rand_range(min_, max_)
+
 /** What te_fc_error() means, for ghost code: it cannot call functions */
 #define TE_FC_GHOST_ERROR(rc_) ((rc_) % 0x1000000)
 

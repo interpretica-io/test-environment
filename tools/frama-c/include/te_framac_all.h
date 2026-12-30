@@ -26,6 +26,7 @@
 #include "te_str.h"
 #include "te_kvpair.h"
 #include "te_expand.h"
+#include "te_hex_diff_dump.h"
 #include "te_timer.h"
 #include "rcf_api.h"
 #include "te_mi_log.h"
