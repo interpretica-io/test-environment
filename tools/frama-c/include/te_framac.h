@@ -431,4 +431,7 @@ extern int te_fc_mkstemp(char *template);
 extern int te_fc_close(int fd);
 #define close(fd_) te_fc_close(fd_)
 
+/** What te_fc_error() means, for ghost code: it cannot call functions */
+#define TE_FC_GHOST_ERROR(rc_) ((rc_) % 0x1000000)
+
 #endif /* !__TE_FRAMAC_H__ */

@@ -106,8 +106,8 @@ all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps` and `poll_zero_csaps` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del` and `tc_actualize_unregistered` from
-`suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t` and
-about ten minutes. `compound_list` and `compound_override` from
+`suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
+from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
 from `suites/selftest/ts/tools` need `-t`, too.
 
@@ -135,7 +135,7 @@ Functions in headers of these suites are proved with `-f`. `truncate` and
 | `tapi_file.h`, `tapi_cfg_base.h` | files on Test Agents, their directories |
 | `te_file.h` | files of the Engine |
 | `conf_api.h`, `tapi_cfg.h` | getting, setting, adding, deleting and finding instances, backups, users |
-| `tapi_cache.h` | cache; functions called back with an argument only in `tapi_cache_find()` |
+| `tapi_cache.h` | cache, with functions called back |
 | `tapi_cfg_net.h` | setting up networks in prologues |
 | `tapi_cfg_dcbx.h`, `tapi_cfg_block.h` | DCBX mode, loop devices |
 | `te_sockaddr.h` | addresses: from a string, comparison, printing |
@@ -167,8 +167,11 @@ find such a promise: a verdict cannot be reached because of it.
   `/*@ assert rows: i == 0 || i == 1; */`.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
-- A function called back is known only in `tapi_cache_find()`: the mock calls it
-  itself, see `TE_FC_CB_INVARIANT` in `tapi_cache.h`.
+- Functions called back are known only for `tapi_cache.h`.
+  `tapi_cache_find()` calls the function itself, see `TE_FC_CB_INVARIANT`.
+  `tapi_cache_actualize()` does not know what was registered: that these
+  functions do not change variables of the test is promised by the test, see
+  `TE_FC_CB_READ_ONLY`, and is to be checked by reading their contracts.
 - A jump out of a function is not seen in `main()`: what leaks only then is
   not found.
 - A function defined before `main()` and called from the cleanup is proved as if

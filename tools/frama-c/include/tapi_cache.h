@@ -22,16 +22,30 @@ extern te_errno tapi_cache_register(const char *method, const char *area,
                                     tapi_cache_cb cb_func);
 
 /*
- * It calls the registered functions, and what they do with the memory of
- * the test is not known here. So the argument of these functions has to be
- * NULL, and they must not change variables of the test.
+ * It calls the registered functions, and which ones is not known here. So
+ * they must not change variables of the test. If their argument is not NULL,
+ * the test has to define again
+ * - TE_FC_CB_READ_ONLY as true: it promises that all these functions have a
+ *   contract with only te_fc_cfg_state assigned;
+ * - TE_FC_CB_ARGUMENT as what these contracts require of the argument.
  */
 /*@ requires te_fc_str(method);
     requires fmt_not_null: te_fc_str(area_ptrn);
-    requires callback_argument_not_supported: opaque == \null;
+    requires callback_may_change_argument: no_argument || read_only;
     assigns te_fc_cfg_state; */
-extern te_errno tapi_cache_actualize(const char *method, void *opaque,
-                                     const char *area_ptrn, ...);
+extern te_errno te_fc_cache_actualize(const char *method, bool no_argument,
+                                      bool read_only,
+                                      const char *area_ptrn, ...);
+
+#define TE_FC_CB_READ_ONLY false
+#define TE_FC_CB_ARGUMENT (0 == 0)
+
+#define tapi_cache_actualize(method_, opaque_, area_ptrn_...) \
+    ({                                                              \
+        /*@ assert callback_argument: TE_FC_CB_ARGUMENT; */         \
+        te_fc_cache_actualize(method_, (opaque_) == NULL,           \
+                              TE_FC_CB_READ_ONLY, area_ptrn_);      \
+    })
 
 /*@ requires method == \null || te_fc_str(method);
     requires fmt_not_null: te_fc_str(area_ptrn);
