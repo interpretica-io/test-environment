@@ -161,7 +161,7 @@ test_act(const char **init_inst, int num_init_inst,
                 {
                     success = false;
                     ERROR_VERDICT("Unexpected status of instance "
-                                  "'%s/foo:%s/bar:%s/baz:%s': %r",
+                                  "'foo:%s/bar:%s/baz:%s': %r",
                                  init_inst[i], init_subinst[j], methods[k], rc);
                 }
             }
