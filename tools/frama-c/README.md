@@ -97,7 +97,7 @@ are proved with `-v`:
     ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
-`set_restore`, `partial_restore`, `dcbx`, `pfc`, `loop`, `uname`, `num_jobs`
+`set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `process`, `process_ping`, `loop`, `uname`, `num_jobs`
 and `local_seq_abandon` from
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
@@ -118,8 +118,9 @@ Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
 
 `suites/selftest/ts/tapi/job/filters/binary.c` is annotated, but not proved:
-its objective and verdicts are, but not three goals of 93, that the job is
-released right on every way to the cleanup. It takes more than twenty minutes.
+its objective and verdicts are, but not that everything is released right on
+every way to the cleanup: from three to eight goals of 94 time out. It takes
+from half an hour to more than an hour.
 
 Functions in headers of these suites are proved with `-f`. `truncate` and
 `file_get_growing` take several minutes, the others take a minute or two.

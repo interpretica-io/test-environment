@@ -13,6 +13,7 @@
 #include_next "tapi_cfg_base.h"
 
 #include "te_framac.h"
+#include "conf_api.h"
 
 /*@ requires te_fc_str(ta);
     assigns \nothing;
@@ -31,5 +32,50 @@ extern char *tapi_cfg_base_get_ta_dir(const char *ta,
       valid_read_string(&uts->machine[0]); */
 extern te_errno tapi_cfg_base_get_ta_uname(const char *ta,
                                            struct utsname *uts);
+
+/*@ requires te_fc_str(ta) && te_fc_str(if_name);
+    requires \valid(vlan_ifname);
+    assigns *vlan_ifname, te_fc_cfg_state;
+    ensures \result == 0 ==> te_fc_result_str(*vlan_ifname); */
+extern te_errno tapi_cfg_base_if_add_vlan(const char *ta, const char *if_name,
+                                          uint16_t vid, char **vlan_ifname);
+
+/*@ requires te_fc_str(ta) && te_fc_str(if_name);
+    assigns te_fc_cfg_state; */
+extern te_errno tapi_cfg_base_if_del_vlan(const char *ta, const char *if_name,
+                                          uint16_t vid);
+
+/*@ requires te_fc_str(ta) && te_fc_str(ifname) && te_fc_str(peer);
+    assigns te_fc_cfg_state; */
+extern te_errno tapi_cfg_base_if_add_veth(const char *ta, const char *ifname,
+                                          const char *peer);
+
+/*@ requires te_fc_str(ta) && te_fc_str(ifname);
+    assigns te_fc_cfg_state; */
+extern te_errno tapi_cfg_base_if_del_veth(const char *ta, const char *ifname);
+
+/*@ requires te_fc_str(ta) && te_fc_str(if_name);
+    assigns te_fc_cfg_state; */
+extern te_errno tapi_cfg_base_if_vlan_egress_qos_set(const char *ta,
+                                                     const char *if_name,
+                                                     uint16_t vid,
+                                                     uint32_t prio,
+                                                     uint8_t pcp);
+
+/*@ requires te_fc_str(ta) && te_fc_str(if_name);
+    requires \valid(pcp);
+    assigns *pcp, te_fc_cfg_state; */
+extern te_errno tapi_cfg_base_if_vlan_egress_qos_get(const char *ta,
+                                                     const char *if_name,
+                                                     uint16_t vid,
+                                                     uint32_t prio,
+                                                     uint8_t *pcp);
+
+/*@ requires te_fc_str(ta) && te_fc_str(if_name);
+    assigns te_fc_cfg_state; */
+extern te_errno tapi_cfg_base_if_vlan_egress_qos_del(const char *ta,
+                                                     const char *if_name,
+                                                     uint16_t vid,
+                                                     uint32_t prio);
 
 #endif /* !__TE_FC_TAPI_CFG_BASE_H__ */

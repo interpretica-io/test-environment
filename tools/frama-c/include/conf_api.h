@@ -321,4 +321,10 @@ extern te_errno cfg_restore_backup_nohistory(const char *name);
     ensures \result != 0 ==> *name == \old(*name); */
 extern te_errno cfg_release_backup(char **name);
 
+/*@ requires type_not_supported: type == CVT_UINT32;
+    requires \valid((uint32_t *)val);
+    assigns *(uint32_t *)val; */
+extern te_errno cfg_get_inst_name_type(cfg_handle handle, cfg_val_type type,
+                                       cfg_inst_val *val);
+
 #endif /* !__TE_FC_CONF_API_H__ */
