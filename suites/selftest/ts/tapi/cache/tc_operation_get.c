@@ -18,7 +18,7 @@ main(int argc, char **argv)
     const char   *instance;
     const char   *method;
     const char   *expected_value;
-    char         *val;
+    char         *val = NULL;
     cfg_val_type  type = CVT_STRING;
 
     TEST_START;
@@ -32,12 +32,15 @@ main(int argc, char **argv)
     if (strcmp(val, expected_value) != 0)
     {
         ERROR_VERDICT("Unexpected instance value");
+        /*@ assert defect: !te_fc_same_str(val, expected_value); */
         TEST_FAIL("Value mismatch: obtained('%s') != expected('%s')",
                   val, expected_value);
     }
 
+    /*@ assert objective: te_fc_same_str(val, expected_value); */
     TEST_SUCCESS;
 
 cleanup:
+    free(val);
     TEST_END;
 }
