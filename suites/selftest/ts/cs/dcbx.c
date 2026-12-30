@@ -66,7 +66,10 @@ main(int argc, char *argv[])
 
     rc = tapi_cfg_dcbx_get(pco_iut->ta, iut_if->if_name, &current_dcbx);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to receive DCBX configuration: %r", rc);
+    }
 
     origin_dcbx = current_dcbx;
 
@@ -80,32 +83,53 @@ main(int argc, char *argv[])
 
     rc = tapi_cfg_dcbx_set(pco_iut->ta, iut_if->if_name, target_dcbx);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to set DCBX configuration: %r", rc);
+    }
 
     TEST_STEP("Verify DCBX configuration");
 
     rc = tapi_cfg_dcbx_get(pco_iut->ta, iut_if->if_name, &current_dcbx);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to receive DCBX configuration: %r", rc);
+    }
 
     if (current_dcbx != target_dcbx)
+    {
+        /*@ assert defect: current_dcbx != target_dcbx; */
         TEST_VERDICT("Unexpected DCBX mode state");
+    }
 
+    //@ ghost tapi_dcb_dcbx_state applied = current_dcbx;
     TEST_STEP("Restore original DCBX configuration");
 
     restore_origin_dcbx = false;
 
     rc = tapi_cfg_dcbx_set(pco_iut->ta, iut_if->if_name, origin_dcbx);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to restore DCBX configuration: %r", rc);
+    }
 
     rc = tapi_cfg_dcbx_get(pco_iut->ta, iut_if->if_name, &current_dcbx);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to receive DCBX configuration: %r", rc);
+    }
 
     if (current_dcbx != origin_dcbx)
+    {
+        /*@ assert defect: current_dcbx != origin_dcbx; */
         TEST_VERDICT("DCBX configuration is not restored");
+    }
 
+    /*@ assert objective: target_dcbx != origin_dcbx &&
+          applied == target_dcbx && current_dcbx == origin_dcbx; */
     TEST_SUCCESS;
 
 cleanup:

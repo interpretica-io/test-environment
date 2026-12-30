@@ -61,6 +61,9 @@ main(int argc, char **argv)
         RING(#_field " = %s", info._field);                     \
         if (strcmp(info._field, info2._field) != 0)             \
         {                                                       \
+            /*@ assert defect:                                  \
+                  !te_fc_same_str(&info._field[0],              \
+                                  &info2._field[0]); */         \
             TEST_VERDICT("Values for %s differ: %s vs %s",      \
                          #_field, info._field, info2._field);   \
         }                                                       \
@@ -72,6 +75,11 @@ main(int argc, char **argv)
     CHECK_FIELD(machine);
 #undef CHECK_FIELD
 
+    /*@ assert objective:
+          te_fc_same_str(&info.sysname[0], &info2.sysname[0]) &&
+          te_fc_same_str(&info.release[0], &info2.release[0]) &&
+          te_fc_same_str(&info.version[0], &info2.version[0]) &&
+          te_fc_same_str(&info.machine[0], &info2.machine[0]); */
     TEST_SUCCESS;
 
 cleanup:
