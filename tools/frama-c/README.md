@@ -77,6 +77,9 @@ necessary. A function that gives verdicts needs a contract with what is true
 after it. Only the given file is checked: functions in headers of the suite
 are to be named with `-f`, and their verdicts are not looked for by `-v`.
 
+Annotations may be inside macros of the test, but the preprocessor does not
+replace parameters of the macro there: use local variables.
+
 Useful in annotations: `te_fc_same_bytes(exp, exp_len, copies, buf)`,
 `te_fc_same_str(s1, s2)` (what `strcmp()` compares), `te_fc_error(rc)` (use it
 and not `TE_RC_GET_ERROR()`: there is no overflow in annotations, so macros with
@@ -102,7 +105,7 @@ and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
 all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps` and `poll_zero_csaps` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
-`tc_operation_add_get` and `tc_actualize_unregistered` from
+`tc_operation_add_get`, `tc_operation_del` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t` and
 about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
@@ -132,7 +135,7 @@ Functions in headers of these suites are proved with `-f`. `truncate` and
 | `tapi_file.h`, `tapi_cfg_base.h` | files on Test Agents, their directories |
 | `te_file.h` | files of the Engine |
 | `conf_api.h`, `tapi_cfg.h` | getting, setting, adding, deleting and finding instances, backups, users |
-| `tapi_cache.h` | cache, without functions called back with an argument |
+| `tapi_cache.h` | cache; functions called back with an argument only in `tapi_cache_find()` |
 | `tapi_cfg_net.h` | setting up networks in prologues |
 | `tapi_cfg_dcbx.h`, `tapi_cfg_block.h` | DCBX mode, loop devices |
 | `te_sockaddr.h` | addresses: from a string, comparison, printing |
@@ -164,6 +167,8 @@ find such a promise: a verdict cannot be reached because of it.
   `/*@ assert rows: i == 0 || i == 1; */`.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
+- A function called back is known only in `tapi_cache_find()`: the mock calls it
+  itself, see `TE_FC_CB_INVARIANT` in `tapi_cache.h`.
 - A jump out of a function is not seen in `main()`: what leaks only then is
   not found.
 - A function defined before `main()` and called from the cleanup is proved as if
