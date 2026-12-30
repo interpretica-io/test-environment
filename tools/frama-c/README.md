@@ -97,13 +97,15 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `set_restore` and `partial_restore` from `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
-`expand_filters`, `file` and all of `timer` from `suites/selftest/ts/tools`,
+`expand_filters`, `expand_list`, `extract_glob`, `file`, `strpbrk_balanced` and
+all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps` and `poll_zero_csaps` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t` and
 about ten minutes. `compound_list` and `compound_override` from
-`suites/selftest/ts/minimal` need `-t`, too.
+`suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
+from `suites/selftest/ts/tools` need `-t`, too.
 
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
@@ -150,7 +152,8 @@ of success.
 
 A contract must not promise what the test checks: then the test is proved
 whatever the function does. Contracts in `te_timer.h` only say what memory is
-changed, so a test of timers has to check every result.
+changed, so a test of timers has to check every result. `run.sh -s` helps to
+find such a promise: a verdict cannot be reached because of it.
 
 ## Limitations
 

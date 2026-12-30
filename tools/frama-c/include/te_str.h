@@ -42,6 +42,39 @@ extern const char *te_str_empty_if_null(const char *str);
       strlen(\result) < SIZE_MAX; */
 extern const char *te_str_strip_prefix(const char *str, const char *prefix);
 
+/*
+ * What is found is not promised, it is what tests of these functions check.
+ * As in TE, the location is set to NULL after a failure, too.
+ */
+/*@ requires te_fc_str(str);
+    requires seps == \null || te_fc_str(seps);
+    requires result == \null || \valid(result);
+    assigns *result;
+    ensures result != \null ==>
+      *result == \null || valid_read_string(*result); */
+extern te_errno te_strpbrk_balanced(const char *str, char opening,
+                                    char closing, char escape,
+                                    const char *seps, const char **result);
+
+/*@ requires te_fc_str(str);
+    requires seps == \null || te_fc_str(seps);
+    requires result == \null || \valid(result);
+    assigns *result;
+    ensures result != \null ==>
+      *result == \null || valid_read_string(*result); */
+extern te_errno te_strpbrk_rev_balanced(const char *str, char opening,
+                                        char closing, char escape,
+                                        const char *seps,
+                                        const char **result);
+
+/* The result is not set after a failure */
+/*@ requires te_fc_str(v1) && te_fc_str(v2);
+    requires \valid(res);
+    assigns *res;
+    ensures \result == 0 ==> \initialized(res); */
+extern te_errno te_str_compare_versions(const char *v1, const char *v2,
+                                        int *res);
+
 /* It is taken for granted that the format can be printed */
 /*@ requires size > 0 && \valid(dst + (0 .. size - 1));
     requires fmt_not_null: te_fc_str(fmt);

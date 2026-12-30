@@ -40,6 +40,13 @@ extern te_errno te_file_write_string(const te_string *src, size_t fitlen,
 extern char *te_file_create_unique(const char *prefix_format,
                                    const char *suffix, ...);
 
+/* It aborts if the pattern matches, but has not exactly one asterisk */
+/*@ requires te_fc_str(filename) && te_fc_str(pattern);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_file_extract_glob(const char *filename, const char *pattern,
+                                  bool basename);
+
 /*@ requires fmt_not_null: te_fc_str(fmt);
     assigns \nothing; */
 extern te_errno te_unlink_fmt(const char *fmt, ...);

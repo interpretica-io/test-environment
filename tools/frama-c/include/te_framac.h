@@ -25,6 +25,13 @@
 #include "te_defs.h"
 #include "te_errno.h"
 
+/*
+ * The original compares types with _Generic, and Frama-C refuses arrays of
+ * constant pointers there. The compiler still checks it when TE is built.
+ */
+#undef TE_ARRAY_LEN
+#define TE_ARRAY_LEN(array_) (sizeof(array_) / sizeof((array_)[0]))
+
 /** Number of objects of one kind the model has room for */
 #define TE_FC_MAX 65536
 

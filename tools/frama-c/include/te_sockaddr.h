@@ -11,6 +11,7 @@
 #include_next "te_sockaddr.h"
 
 #include "te_framac.h"
+#include "te_string.h"
 
 /** Addresses which TAPI returned */
 extern struct sockaddr_storage te_fc_addrs[TE_FC_MAX];
@@ -26,6 +27,27 @@ extern struct sockaddr_storage te_fc_addrs[TE_FC_MAX];
     assigns *addr; */
 extern te_errno te_sockaddr_netaddr_from_string(const char *addr_str,
                                                 struct sockaddr *addr);
+
+/*
+ * NULL is refused and not forbidden. The string is said to stay as it was,
+ * because an address has characters in it, too.
+ */
+/*@ requires str == \null || te_fc_str(str);
+    requires addr == \null || \valid(addr);
+    requires str == \null || addr == \null ||
+      \separated(addr, str + (0 .. strlen(str)));
+    assigns *addr;
+    ensures str != \null ==> valid_read_string(str); */
+extern te_errno te_netaddr_from_te_str(const char *str,
+                                       struct sockaddr_storage *addr);
+
+/* Nothing is appended for an unspecified address */
+/*@ requires \valid_read(sa);
+    requires initialised: te_fc_string_init(str);
+    requires contents: te_fc_string(str);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string(str); */
+extern te_errno te_netaddr2te_str(const struct sockaddr *sa, te_string *str);
 
 /* It is 0 for an unknown address family */
 /*@ requires \valid_read(addr);

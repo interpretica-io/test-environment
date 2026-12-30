@@ -216,4 +216,32 @@ extern char **te_fc_list(int len);
         te_fc_len_;                                     \
     })
 
+/** What tapi_test_check_expected_result() compares */
+/*@ axiomatic te_fc_expected_results {
+      predicate te_fc_as_expected_by_value{L}(integer error_module,
+                                              integer error_code,
+                                              char *expected,
+                                              integer rc, char *output)
+        reads expected[0 ..], output[0 ..];
+    } */
+#define te_fc_as_expected(expected_, rc_, output_) \
+    te_fc_as_expected_by_value((expected_)->error_module, \
+                               (expected_)->error_code, \
+                               (expected_)->output, rc_, output_)
+
+/*@ assigns \nothing;
+    ensures \result.output == \null || te_fc_result_str(\result.output); */
+extern tapi_test_expected_result te_fc_expected_result(void);
+#undef TEST_EXPECTED_RESULT_PARAM
+#define TEST_EXPECTED_RESULT_PARAM(var_name_) te_fc_expected_result()
+
+/*@ requires \valid_read(expected);
+    requires expected->output == \null || te_fc_str(expected->output);
+    requires output == \null || te_fc_str(output);
+    assigns \nothing;
+    ensures \result <==> te_fc_as_expected(expected, rc, output); */
+extern bool tapi_test_check_expected_result(
+                const tapi_test_expected_result *expected,
+                te_errno rc, const char *output);
+
 #endif /* !__TE_FC_TAPI_TEST_H__ */

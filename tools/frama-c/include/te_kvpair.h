@@ -32,6 +32,13 @@ extern void te_kvpair_fini(te_kvpair_h *head);
 extern te_errno te_kvpair_add(te_kvpair_h *head, const char *key,
                               const char *value_fmt, ...);
 
+/*@ requires \valid(head);
+    requires te_fc_str(key);
+    requires fmt_not_null: te_fc_str(value_fmt);
+    assigns *head; */
+extern void te_kvpair_push(te_kvpair_h *head, const char *key,
+                           const char *value_fmt, ...);
+
 /*@ requires \valid_read(head);
     requires te_fc_str(key);
     assigns \nothing;

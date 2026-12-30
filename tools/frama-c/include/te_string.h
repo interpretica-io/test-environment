@@ -102,4 +102,23 @@ extern void te_string_move(char **dest, te_string *src);
     ensures te_fc_result_str(\result); */
 extern char *te_string_fmt(const char *fmt, ...);
 
+/* An empty buffer appends nothing */
+/*@ requires initialised: te_fc_string_init(str);
+    requires len == 0 || \valid_read(bytes + (0 .. len - 1));
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_init(str);
+    ensures str->ptr != \null ==> te_fc_string_set(str); */
+extern void te_string_encode_base64(te_string *str, size_t len,
+                                    const uint8_t *bytes, bool url_safe);
+
+/* A part of the result may be there after a failure */
+/*@ requires initialised: te_fc_string_init(str);
+    requires te_fc_str(base64str);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_init(str);
+    ensures str->ptr != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern te_errno te_string_decode_base64(te_string *str,
+                                        const char *base64str);
+
 #endif /* !__TE_FC_STRING_H__ */
