@@ -34,7 +34,7 @@ typedef struct match_data {
 
 /* What functions called back change, for proofs only */
 #define TE_FC_CB_ASSIGNS data.count, errno
-#define TE_FC_CB_INVARIANT (0 == 0)
+#define TE_FC_CB_INVARIANT valid_read_string(&tmpdir[0])
 
 /* How many directories were scanned as expected, for proofs only */
 //@ ghost int te_fc_checked;
@@ -116,6 +116,7 @@ check_scandir(unsigned int n_files,
         free(fname);
     }
 
+    /*@ assert dir: valid_read_string(&tmpdir[0]); */
     CHECK_RC(te_file_scandir(tmpdir, check_match, &data, "%s", pattern));
     if (data.count != n_files)
     {

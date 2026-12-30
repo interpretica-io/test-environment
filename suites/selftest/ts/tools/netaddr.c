@@ -73,6 +73,7 @@ main(int argc, char **argv)
     {
         const roundtrip_case *c = &roundtrips[i];
         struct sockaddr_storage addr;
+        const char *const empty = "";
         const char *printed;
         te_string str = TE_STRING_INIT;
 
@@ -90,7 +91,8 @@ main(int argc, char **argv)
 
         CHECK_RC(te_netaddr2te_str(SA(&addr), &str));
         /*@ assert text_kept: valid_read_string(c->str); */
-        printed = str.ptr == NULL ? "" : str.ptr;
+        //@ ghost te_fc_literal(empty, 0);
+        printed = str.ptr == NULL ? empty : str.ptr;
         /*@ assert printed: valid_read_string(printed); */
         if (strcmp(printed, c->str) != 0)
         {
