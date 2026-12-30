@@ -64,7 +64,7 @@ check_file(const char *file, const char *path, int mode, const char *basename,
     ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_nofile(const char *file, const char *path, int mode, const char *basename,
-             te_errno expected_rc)
+             unsigned expected_rc)
 {
     te_errno rc;
     char *resolved = NULL;
@@ -72,7 +72,7 @@ check_nofile(const char *file, const char *path, int mode, const char *basename,
     rc = te_file_resolve_pathname(file, path, mode, basename, NULL);
     if (TE_RC_GET_ERROR(rc) != expected_rc)
     {
-        /*@ assert defect: te_fc_error(rc) != expected_rc; */
+        /*@ assert defect: (unsigned int)te_fc_error(rc) != expected_rc; */
         TEST_VERDICT("Unexpected status for '%s', expected %r, got %r",
                      file, expected_rc, rc);
     }
@@ -80,7 +80,7 @@ check_nofile(const char *file, const char *path, int mode, const char *basename,
     rc = te_file_resolve_pathname(file, path, mode, basename, &resolved);
     if (TE_RC_GET_ERROR(rc) != expected_rc)
     {
-        /*@ assert defect: te_fc_error(rc) != expected_rc; */
+        /*@ assert defect: (unsigned int)te_fc_error(rc) != expected_rc; */
         TEST_VERDICT("Unexpected status for '%s', expected %r, got %r",
                      file, expected_rc, rc);
     }
@@ -90,8 +90,9 @@ check_nofile(const char *file, const char *path, int mode, const char *basename,
         TEST_VERDICT("'%s' resolved to '%s' despite being absent",
                      file, resolved);
     }
-    /*@ assert objective_nofile: te_fc_error(te_fc_first) == expected_rc &&
-          te_fc_error(rc) == expected_rc &&
+    /*@ assert objective_nofile:
+          (unsigned int)te_fc_error(te_fc_first) == expected_rc &&
+          (unsigned int)te_fc_error(rc) == expected_rc &&
           resolved == \null; */
     //@ ghost te_fc_checked++;
 }
