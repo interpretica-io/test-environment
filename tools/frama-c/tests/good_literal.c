@@ -24,6 +24,7 @@ main(int argc, char **argv)
     TEST_START;
 
     /*@ assert literal: str[0] == 'a' && str[2] == 'l'; */
+    //@ ghost te_fc_literal(str, 35);
     /*@ assert string: valid_read_string(str); */
     /*@ assert table: names[1][0] == 's'; */
     /*@ assert array: copy[0] == 'l' && copy[5] == 0; */

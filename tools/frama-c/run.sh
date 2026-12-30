@@ -84,6 +84,9 @@ sed 's/^char_is_unsigned: false/char_is_unsigned: true/' \
     >"$WORK/$MACHDEP"
 grep -q '^char_is_unsigned: true' "$WORK/$MACHDEP"
 
+# String literals with bytes from 0x80, escaped or not
+HIGH_BYTES='"[^"]*(\\x[89a-fA-F][0-9a-fA-F]|\\[23][0-7][0-7]|'$'[\x80-\xff]'')[^"]*"'
+
 # Functions defined in the file. The name is at the beginning of a line,
 # as the TE style asks for. Without the list WP would also try to prove
 # inline functions of all headers.
@@ -220,6 +223,14 @@ check() {
     if grep -qE '\bRCF_RPC_(CALL|WAIT)\b' "$file"; then
         echo "$file: calls that do not wait for the result are not" \
              "supported" >&2
+        return 1
+    fi
+
+    # Such bytes are negative for -wp-literals, but char is unsigned here:
+    # the contents would contradict it and anything would be proved
+    if [[ "${TABLES[*]}" == *-wp-literals* ]] &&
+       LC_ALL=C grep -qE "$HIGH_BYTES" "$file"; then
+        echo "$file: literals with bytes from 0x80 are not supported by -t" >&2
         return 1
     fi
 

@@ -391,6 +391,25 @@ extern void te_fc_free(void *ptr);
  * valid_read_string() of the standard contracts cannot be proved for them.
  */
 
+/**
+ * Tell provers that a literal of n characters is a string, they do not find
+ * it out themselves in a large test. Only for run.sh -t. The function is
+ * proved in the self-test, it is not trusted:
+ * //@ ghost te_fc_literal(name, 4);
+ */
+/*@ ghost
+    /@ requires end: \valid_read(s + (0 .. n)) && s[n] == 0;
+       assigns \nothing;
+       ensures valid_read_string(s);
+       ensures strlen(s) <= n; @/
+    static void
+    te_fc_literal(const char *s, size_t n)
+    {
+        /@ assert length: 0 <= strlen(s) <= n; @/
+        return;
+    }
+*/
+
 /*
  * The strings are the same now. What is in them is not known, only that it
  * may change together with the characters.

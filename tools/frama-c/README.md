@@ -102,15 +102,15 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
-`expand_filters`, `expand_list`, `extract_glob`, `file`, `strpbrk_balanced` and
-all of `timer` from `suites/selftest/ts/tools`,
+`expand_filters`, `expand_list`, `extract_glob`, `file`, `make_bufs`,
+`strpbrk_balanced` and all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del`, `tc_operation_find` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
 from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
-from `suites/selftest/ts/tools` need `-t`, too. `hexdump`, `lines`, `make_bufs`,
+from `suites/selftest/ts/tools` need `-t`, too. `hexdump`, `lines`,
 `readlink` and `scandir` from `suites/selftest/ts/tools` need `-t`, too; `lines` takes about
 twenty minutes.
 
@@ -172,6 +172,16 @@ find such a promise: a verdict cannot be reached because of it.
 - WP of Frama-C 33 takes characters of literals for zeros if it uses contents
   of constants without `-wp-literals`. `-t` turns both on, do not use
   `-wp-init-const`, which is the default of Frama-C, alone.
+- Files with literals which have bytes from `0x80` are refused with `-t`: WP
+  takes such bytes for negative ones, but `char` is unsigned here, so anything
+  could be proved. Say with `admit table` that entries of a constant table are
+  strings, see `make_bufs`. It is the only use of `admit` besides parameters.
+- In a large test provers do not see that a literal is a string. Call
+  `//@ ghost te_fc_literal(name, length);` before it is used: it is proved in
+  the self-test and not trusted. Ask for `te_fc_str()` rather than for
+  `valid_read_string()` where the length does not matter.
+- A local array like `char s[] = "..."` makes WP forget other strings. Use a
+  pointer to the literal if it is not changed.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
 - Functions called back are known only for `tapi_cache.h`,

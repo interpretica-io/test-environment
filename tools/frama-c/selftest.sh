@@ -20,7 +20,8 @@ check() {
     name="$(basename "$file" .c)"
     shift
     ! grep -q 'assert objective' "$file" || set -- -v "$@"
-    ! grep -q '^ \* Contents of constants' "$file" || set -- -t "$@"
+    ! grep -q '^ \* Contents of constants' "$file" ||
+        set -- -t -f main,te_fc_literal "$@"
     case "$name" in
         good_*)
             if ! out="$("$FC_DIR/run.sh" "$@" "$file" 2>&1)"; then
