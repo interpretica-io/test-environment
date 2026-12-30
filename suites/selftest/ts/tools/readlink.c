@@ -57,7 +57,10 @@ main(int argc, char **argv)
     if (max_name == (size_t)-1)
     {
         if (errno != 0)
+        {
+            /*@ assert defect: max_name == (size_t)-1; */
             TEST_FAIL("Cannot detect max path length: %s", strerror(errno));
+        }
         max_name = _POSIX_PATH_MAX;
         WARN("undefined max path length, using POSIX default %zu", max_name);
     }
@@ -76,10 +79,12 @@ main(int argc, char **argv)
     CHECK_NOT_NULL((link_contents = te_readlink_fmt("%s", linkpath)));
     if (strcmp(link_contents, target_path) != 0)
     {
+        /*@ assert defect: !te_fc_same_str(link_contents, target_path); */
         TEST_VERDICT("Link read as '%s', but expected '%s'", link_contents,
                      target_path);
     }
 
+    /*@ assert objective: te_fc_same_str(link_contents, target_path); */
     TEST_SUCCESS;
 
 cleanup:

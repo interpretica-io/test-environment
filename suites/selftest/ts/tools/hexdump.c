@@ -27,6 +27,15 @@
     "        |=========== Expected ===========" \
     "|============ Actual ============\n"
 
+/* How many dumps were as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/*@ requires \valid_read(exp + (0 .. exp_len - 1));
+    requires \valid_read(act + (0 .. act_len - 1));
+    requires valid_read_string(exp_dump);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_diff(const uint8_t *exp, size_t exp_len,
            const uint8_t *act, size_t act_len,
@@ -36,14 +45,18 @@ check_diff(const uint8_t *exp, size_t exp_len,
     te_string dest = TE_STRING_INIT;
 
     te_hex_diff_dump(exp, exp_len, act, act_len, offset, &dest);
+    //@ ghost const char *dump = dest.ptr;
     if (strcmp(dest.ptr, exp_dump) != 0)
     {
         ERROR("Got:\n%s\nExpected:\n%s", dest.ptr, exp_dump);
         te_string_free(&dest);
 
+        /*@ assert defect: !te_fc_same_str(dump, exp_dump); */
         TEST_VERDICT("Unexpected dump");
     }
 
+    /*@ assert objective_dump: te_fc_same_str(dump, exp_dump); */
+    //@ ghost te_fc_checked++;
     te_string_free(&dest);
 
     LOG_HEX_DIFF_DUMP_AT(TE_LL_RING, exp, exp_len, act, act_len, offset);
@@ -53,6 +66,7 @@ int
 main(int argc, char **argv)
 {
     TEST_START;
+    //@ ghost te_fc_checked = 0;
 
     TEST_STEP("Test single-line dump");
     check_diff((const uint8_t []){1, 2, 3, 4, 5, 6, 7, 8}, 8,
@@ -153,6 +167,8 @@ main(int argc, char **argv)
         "00000018|                                "
         "|>01<>02<>03<>04<>05<>06<>07<>08<\n");
 
+    /* Every dump counted is as expected, see check_diff() */
+    /*@ assert objective: te_fc_checked == 8; */
     TEST_SUCCESS;
 
 cleanup:

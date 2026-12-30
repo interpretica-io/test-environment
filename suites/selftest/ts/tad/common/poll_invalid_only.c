@@ -54,10 +54,17 @@ main(int argc, char *argv[])
     TEST_GET_BOOL_PARAM(zero_status);
 
     if (n_csaps == 0)
+    {
+        /*@ assert defect: n_csaps == 0; */
         TEST_FAIL("Invalid number of CSAPs as parameter");
+    }
 
     csaps = tapi_calloc(n_csaps, sizeof(*csaps));
+    /*@ assert allocated: \valid(csaps + (0 .. n_csaps - 1)); */
 
+    /*@ loop invariant 0 <= i <= n_csaps;
+        loop assigns i, csaps[0 .. n_csaps - 1];
+        loop variant n_csaps - i; */
     for (i = 0; i < n_csaps; ++i)
     {
         csaps[i].ta = ta_null ? NULL : "UnknownTA";
@@ -68,19 +75,30 @@ main(int argc, char *argv[])
     rc = rcf_trpoll(csaps, n_csaps, zero_timeout ? 0 : rand_range(1, 1000));
     if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_FAIL("rcf_trpoll() with CSAP_INVALID_HANDLE failed: %r",
                   rc);
     }
+    /*@ loop invariant 0 <= i <= n_csaps;
+        loop invariant \forall integer k; 0 <= k < i ==>
+          te_fc_error(csaps[k].status) == TE_ETADCSAPNOTEX;
+        loop assigns i;
+        loop variant n_csaps - i; */
     for (i = 0; i < n_csaps; ++i)
     {
         if (TE_RC_GET_ERROR(csaps[i].status) != TE_ETADCSAPNOTEX)
         {
+            /*@ assert defect: te_fc_error(csaps[i].status) !=
+                  TE_ETADCSAPNOTEX; */
             TEST_FAIL("rcf_trpoll() with CSAP_INVALID_HANDLE in #%u "
                       "request set status to %r instead of %r",
                       i, csaps[i].status, TE_ETADCSAPNOTEX);
         }
     }
 
+    /*@ assert objective: n_csaps > 0 && rc == 0 &&
+          \forall integer k; 0 <= k < n_csaps ==>
+            te_fc_error(csaps[k].status) == TE_ETADCSAPNOTEX; */
     TEST_SUCCESS;
 
 cleanup:
