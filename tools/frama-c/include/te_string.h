@@ -38,13 +38,15 @@
 /*@ requires initialised: te_fc_string_init(str);
     requires fmt_not_null: te_fc_str(fmt);
     assigns str->ptr, str->size, str->len;
-    ensures te_fc_string_set(str); */
+    ensures te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
 extern void te_string_append(te_string *str, const char *fmt, ...);
 
 /*@ requires initialised: te_fc_string_init(str);
     requires fmt_not_null: te_fc_str(fmt);
     assigns str->ptr, str->size, str->len;
-    ensures te_fc_string_set(str); */
+    ensures te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
 extern te_errno te_string_append_chk(te_string *str, const char *fmt, ...);
 
 /*@ requires initialised: str == \null || te_fc_string_init(str);
@@ -53,7 +55,8 @@ extern te_errno te_string_append_chk(te_string *str, const char *fmt, ...);
     ensures str != \null && len == 0 ==>
       str->ptr == \old(str->ptr) && str->len == \old(str->len);
     ensures str != \null && len > 0 ==>
-      te_fc_string_set(str); */
+      te_fc_string_set(str) && str->len == \old(str->len) + len &&
+      \valid_read(str->ptr + (0 .. str->len)); */
 extern te_errno te_string_append_buf(te_string *str, const char *buf,
                                      size_t len);
 

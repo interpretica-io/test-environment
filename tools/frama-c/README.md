@@ -96,7 +96,9 @@ are proved with `-v`:
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `set_restore` and `partial_restore` from `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
-and `test_subset` from `suites/selftest/ts/trc/distributed`, and `cfg_basic_operations` from
+and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
+`expand_filters` and all of `timer` from `suites/selftest/ts/tools`,
+`poll_null_csaps` and `poll_zero_csaps` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t` and
@@ -132,6 +134,8 @@ Functions in headers of these suites are proved with `-f`. `truncate` and
 | `te_sockaddr.h` | addresses: from a string, comparison, printing |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
+| `te_expand.h` | parameters in strings, from key-value pairs |
+| `te_timer.h` | timers |
 | `te_sleep.h`, `logger_api.h`, `te_log_stack.h` | delays and logs |
 
 ## How jumps work
@@ -141,6 +145,12 @@ Functions in headers of these suites are proved with `-f`. `truncate` and
 As in TE, a jump from the cleanup itself does nothing. A jump from a function
 defined before the test body does not return, so its caller sees only the case
 of success.
+
+## Tests of the library itself
+
+A contract must not promise what the test checks: then the test is proved
+whatever the function does. Contracts in `te_timer.h` only say what memory is
+changed, so a test of timers has to check every result.
 
 ## Limitations
 

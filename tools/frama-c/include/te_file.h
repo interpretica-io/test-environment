@@ -25,6 +25,21 @@ extern te_errno te_file_read_string(te_string *dest, bool binary,
                                     size_t maxsize,
                                     const char *path_fmt, ...);
 
+/*@ requires te_fc_string_init(src);
+    requires src->len == 0 || \valid_read(src->ptr + (0 .. src->len - 1));
+    requires fmt_not_null: te_fc_str(path_fmt);
+    assigns \nothing; */
+extern te_errno te_file_write_string(const te_string *src, size_t fitlen,
+                                     int flags, mode_t mode,
+                                     const char *path_fmt, ...);
+
+/*@ requires prefix_not_null: te_fc_str(prefix_format);
+    requires suffix == \null || te_fc_str(suffix);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_file_create_unique(const char *prefix_format,
+                                   const char *suffix, ...);
+
 /*@ requires fmt_not_null: te_fc_str(fmt);
     assigns \nothing; */
 extern te_errno te_unlink_fmt(const char *fmt, ...);

@@ -29,4 +29,10 @@ extern te_errno rcf_get_ta_list(char *buf, size_t *len);
 extern te_errno rcf_ta_get_file(const char *ta_name, int session,
                                 const char *rfile, const char *lfile);
 
+/*@ requires csaps == \null || n_csaps == 0 ||
+      \valid(csaps + (0 .. n_csaps - 1));
+    assigns csaps[0 .. n_csaps - 1].status; */
+extern te_errno rcf_trpoll(rcf_trpoll_csap *csaps, unsigned int n_csaps,
+                           unsigned int timeout);
+
 #endif /* !__TE_FC_RCF_API_H__ */
