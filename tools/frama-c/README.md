@@ -98,7 +98,7 @@ are proved with `-v`:
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `phy`, `process`, `process_ping`, `loop`, `uname`, `num_jobs`,
-`vlan_egress_qos` and `local_seq_abandon` from
+`vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon` from
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
@@ -172,7 +172,8 @@ find such a promise: a verdict cannot be reached because of it.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
 - Functions called back are known only for `tapi_cache.h`,
-  `te_string_process_lines()` and `te_file_scandir()`. The last two call the
+  `te_string_process_lines()`, `te_file_scandir()`, `cfg_oid_dispatch()` and
+  `tapi_cfg_changed_process_regions()`. All but `cfg_oid_dispatch()` call the
   function themselves, like `tapi_cache_find()`.
   `tapi_cache_find()` calls the function itself, see `TE_FC_CB_INVARIANT`.
   `tapi_cache_actualize()` does not know what was registered: that these
