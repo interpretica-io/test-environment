@@ -60,52 +60,89 @@ int
 main(int argc, char **argv)
 {
     unsigned int i;
+    te_errno no_str_rc;
+    te_errno no_addr_rc;
 
     TEST_START;
 
     TEST_STEP("Round-trip every supported address form");
+    /*@ loop invariant 0 <= i <= sizeof(roundtrips) / sizeof(roundtrips[0]);
+        loop assigns i;
+        loop variant sizeof(roundtrips) / sizeof(roundtrips[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(roundtrips); i++)
     {
         const roundtrip_case *c = &roundtrips[i];
         struct sockaddr_storage addr;
+        const char *printed;
         te_string str = TE_STRING_INIT;
 
+        /*@ assert rows: i == 0 || i == 1 || i == 2 || i == 3 || i == 4 ||
+              i == 5 || i == 6 || i == 7; */
+        /*@ assert text: valid_read_string(c->str); */
         CHECK_RC(te_netaddr_from_te_str(c->str, &addr));
 
         if (addr.ss_family != c->af)
         {
+            /*@ assert defect: addr.ss_family != c->af; */
             TEST_VERDICT("'%s' parsed as family %d, expected %d",
                          c->str, (int)addr.ss_family, c->af);
         }
 
         CHECK_RC(te_netaddr2te_str(SA(&addr), &str));
-        if (strcmp(str.ptr == NULL ? "" : str.ptr, c->str) != 0)
+        /*@ assert text_kept: valid_read_string(c->str); */
+        printed = str.ptr == NULL ? "" : str.ptr;
+        /*@ assert printed: valid_read_string(printed); */
+        if (strcmp(printed, c->str) != 0)
         {
-            TEST_VERDICT("'%s' printed back as '%s'", c->str,
-                         str.ptr == NULL ? "" : str.ptr);
+            /*@ assert defect: !te_fc_same_str(printed, c->str); */
+            TEST_VERDICT("'%s' printed back as '%s'", c->str, printed);
         }
+        /*@ assert objective_roundtrip: addr.ss_family == c->af &&
+              te_fc_same_str(printed, c->str); */
         te_string_free(&str);
     }
 
     TEST_STEP("Reject malformed addresses");
+    /*@ loop invariant 0 <= i <= sizeof(invalid) / sizeof(invalid[0]);
+        loop assigns i;
+        loop variant sizeof(invalid) / sizeof(invalid[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(invalid); i++)
     {
         struct sockaddr_storage addr;
+        te_errno rc;
 
-        if (te_netaddr_from_te_str(invalid[i], &addr) == 0)
+        /*@ assert rows: i == 0 || i == 1 || i == 2 || i == 3 || i == 4 ||
+              i == 5; */
+        /*@ assert text: valid_read_string(invalid[i]); */
+        rc = te_netaddr_from_te_str(invalid[i], &addr);
+        if (rc == 0)
+        {
+            /*@ assert defect: rc == 0; */
             TEST_VERDICT("'%s' was accepted", invalid[i]);
+        }
+        /*@ assert objective_refused: rc != 0; */
     }
 
     TEST_STEP("Reject NULL arguments");
     {
         struct sockaddr_storage addr;
 
-        if (te_netaddr_from_te_str(NULL, &addr) == 0)
+        no_str_rc = te_netaddr_from_te_str(NULL, &addr);
+        if (no_str_rc == 0)
+        {
+            /*@ assert defect: no_str_rc == 0; */
             TEST_VERDICT("A NULL string was accepted");
-        if (te_netaddr_from_te_str("192.0.2.1", NULL) == 0)
+        }
+        no_addr_rc = te_netaddr_from_te_str("192.0.2.1", NULL);
+        if (no_addr_rc == 0)
+        {
+            /*@ assert defect: no_addr_rc == 0; */
             TEST_VERDICT("A NULL address was accepted");
+        }
     }
 
+    /* Addresses of the tables are checked above, one by one */
+    /*@ assert objective: no_str_rc != 0 && no_addr_rc != 0; */
     TEST_SUCCESS;
 
 cleanup:

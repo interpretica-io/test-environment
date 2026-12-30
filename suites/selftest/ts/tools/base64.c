@@ -24,6 +24,14 @@
 #include "te_bufs.h"
 #include "te_string.h"
 
+/* How many buffers were checked, for proofs only */
+//@ ghost unsigned int te_fc_checked;
+
+/*@ requires len > 0 && \valid_read(src + (0 .. len - 1));
+    requires exp_base64 == \null || valid_read_string(exp_base64);
+    assigns te_fc_checked;
+    ensures counted: te_fc_checked == (unsigned int)(\old(te_fc_checked) + 1);
+ */
 static void
 check_encoding(const uint8_t *src, size_t len, const char *exp_base64,
                bool url_safe)
@@ -39,6 +47,7 @@ check_encoding(const uint8_t *src, size_t len, const char *exp_base64,
         if (strcmp(encoded.ptr, exp_base64) != 0)
         {
             ERROR("Expected Base-64 string: %s", exp_base64);
+            /*@ assert defect: !te_fc_same_str(encoded.ptr, exp_base64); */
             TEST_VERDICT("Invalid Base-64 encoding");
         }
     }
@@ -49,8 +58,16 @@ check_encoding(const uint8_t *src, size_t len, const char *exp_base64,
     if (!te_compare_bufs(src, len, 1, decoded.ptr, decoded.len,
                          TE_LL_ERROR))
     {
+        /*@ assert defect: decoded.len != len ||
+              !te_fc_same_bytes(src, len, 1, decoded.ptr); */
         TEST_VERDICT("Decoded buffer differs from the original");
     }
+
+    /*@ assert objective_encoded: exp_base64 == \null ||
+          te_fc_same_str(encoded.ptr, exp_base64); */
+    /*@ assert objective_decoded: decoded.len == len &&
+          te_fc_same_bytes(src, len, 1, decoded.ptr); */
+    //@ ghost te_fc_checked++;
 
     te_string_free(&decoded);
     te_string_free(&encoded);
@@ -70,6 +87,9 @@ main(int argc, char **argv)
     TEST_GET_UINT_PARAM(max_len);
     TEST_GET_UINT_PARAM(n_iterations);
     TEST_GET_BOOL_PARAM(url_safe);
+
+    /*@ admit params: 0 < min_len <= max_len; */
+    //@ ghost te_fc_checked = 0;
 
     TEST_STEP("Check validity of encoding of well-known strings");
 #define CHECK_BASE64(_in, _out) \
@@ -100,6 +120,11 @@ main(int argc, char **argv)
 #undef CHECK_BASE64
 
     TEST_STEP("Verify decoding process Base64-encoded data correctly");
+    //@ ghost unsigned int known = te_fc_checked;
+    /*@ loop invariant 0 <= i <= n_iterations;
+        loop invariant te_fc_checked == (unsigned int)(known + i);
+        loop assigns i, te_fc_checked;
+        loop variant n_iterations - i; */
     for (i = 0; i < n_iterations; i++)
     {
         size_t len;
@@ -109,6 +134,9 @@ main(int argc, char **argv)
         free(buf);
     }
 
+    /* Every buffer counted is as expected, see check_encoding() */
+    /*@ assert objective: known == 6 &&
+          te_fc_checked == (unsigned int)(6 + n_iterations); */
     TEST_SUCCESS;
 
 cleanup:

@@ -27,23 +27,42 @@
 #include "te_str.h"
 #include "te_file.h"
 
+/* What was extracted last, for proofs only */
+//@ ghost const char *te_fc_extracted;
+
+/*@ requires valid_read_string(filename) && valid_read_string(pattern);
+    requires expect == \null || valid_read_string(expect);
+    assigns te_fc_extracted;
+    ensures as_expected: expect == \null ?
+      te_fc_extracted == \null :
+      te_fc_extracted != \null && te_fc_same_str(expect, te_fc_extracted); */
 static void
 do_extract(bool is_basename, const char *filename, const char *pattern,
            const char *expect)
 {
     char *result = te_file_extract_glob(filename, pattern, is_basename);
+    //@ ghost te_fc_extracted = result;
 
     if (result == NULL)
     {
         if (expect != NULL)
+        {
+            /*@ assert defect: result == \null && expect != \null; */
             TEST_VERDICT("Nothing is extracted, expected '%s'", expect);
+        }
     }
     else
     {
         if (expect == NULL)
+        {
+            /*@ assert defect: result != \null && expect == \null; */
             TEST_VERDICT("Nothing is expected, extracted '%s'", result);
+        }
         if (strcmp(expect, result) != 0)
+        {
+            /*@ assert defect: !te_fc_same_str(expect, result); */
             TEST_VERDICT("Expected '%s', extracted '%s'", expect, result);
+        }
 
         free(result);
     }
@@ -73,10 +92,16 @@ main(int argc, char **argv)
 
     TEST_STEP("Checking full pathname");
     do_extract(false, filename, pattern, expect_full);
+    //@ ghost const char *full = te_fc_extracted;
 
     TEST_STEP("Checking basename");
     do_extract(true, filename, pattern, expect_base);
 
+    /*@ assert objective: (expect_full == \null ? full == \null :
+            full != \null && te_fc_same_str(expect_full, full)) &&
+          (expect_base == \null ? te_fc_extracted == \null :
+            te_fc_extracted != \null &&
+            te_fc_same_str(expect_base, te_fc_extracted)); */
     TEST_SUCCESS;
 
 cleanup:
