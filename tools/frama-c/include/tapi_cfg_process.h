@@ -86,4 +86,16 @@ extern te_errno tapi_cfg_ps_set_autorestart(const char *ta,
                                             const char *ps_name,
                                             unsigned int value);
 
+/*@ requires te_fc_str(ta) && te_fc_str(ps_name);
+    assigns te_fc_cfg_state; */
+extern te_errno tapi_cfg_ps_set_stop_group(const char *ta,
+                                           const char *ps_name, bool value);
+
+/*@ requires te_fc_str(ta) && te_fc_str(ps_name);
+    requires \valid(value);
+    assigns *value, te_fc_cfg_state;
+    ensures \result == 0 ==> *value == 0 || *value == 1; */
+extern te_errno tapi_cfg_ps_get_stop_group(const char *ta,
+                                           const char *ps_name, bool *value);
+
 #endif /* !__TE_FC_TAPI_CFG_PROCESS_H__ */

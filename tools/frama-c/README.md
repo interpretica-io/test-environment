@@ -97,12 +97,12 @@ are proved with `-v`:
     ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
-`set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `phy`, `process`, `process_output`, `process_ping`, `loop`, `uname`, `num_jobs`,
+`set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `phy`, `process`, `process_group`, `process_output`, `process_ping`, `loop`, `uname`, `num_jobs`,
 `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon` from
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
-`expand_filters`, `expand_list`, `extract_glob`, `file`, `lines`, `make_bufs`,
+`expand_filters`, `expand_list`, `extract_glob`, `file`, `lines`, `make_bufs`, `resolvepath`,
 `strpbrk_balanced` and all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
@@ -182,6 +182,8 @@ find such a promise: a verdict cannot be reached because of it.
   `//@ ghost te_fc_literal(name, length);` before it is used: it is proved in
   the self-test and not trusted. Ask for `te_fc_str()` rather than for
   `valid_read_string()` where the length does not matter.
+- `TE_RC_GET_ERROR()` is signed here and unsigned in TE. Do not change types in
+  a test because of it, cast in the annotation, see `resolvepath`.
 - A local array like `char s[] = "..."` makes WP forget other strings. Use a
   pointer to the literal if it is not changed.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
