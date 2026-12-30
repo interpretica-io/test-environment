@@ -97,8 +97,8 @@ are proved with `-v`:
     ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
-`set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `process`, `process_ping`, `loop`, `uname`, `num_jobs`
-and `local_seq_abandon` from
+`set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `process`, `process_ping`, `loop`, `uname`, `num_jobs`,
+`vlan_egress_qos` and `local_seq_abandon` from
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,

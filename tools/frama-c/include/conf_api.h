@@ -200,11 +200,21 @@ extern te_errno cfg_find_fmt(cfg_handle *p_handle, const char *oid_fmt, ...);
     assigns *p_handle; */
 extern te_errno cfg_find_str(const char *oid, cfg_handle *p_handle);
 
+/*
+ * Handles which were found are somewhere in here. It is a global array since
+ * WP forgets that other memory is valid when a block with variables, like
+ * the one of CHECK_RC(), is left.
+ */
+#define TE_FC_CFG_FOUND_SIZE (1UL << 40)
+extern cfg_handle te_fc_cfg_found[TE_FC_CFG_FOUND_SIZE];
+
 /*@ requires fmt_not_null: te_fc_str(ptrn_fmt);
     requires \valid(p_num) && \valid(p_set);
     assigns *p_num, *p_set;
     ensures \result != 0 ==> *p_num == 0 && *p_set == \null;
-    ensures *p_num > 0 ==> \valid(*p_set + (0 .. *p_num - 1)); */
+    ensures *p_num > 0 ==> \exists integer k;
+      0 <= k && k + *p_num <= TE_FC_CFG_FOUND_SIZE &&
+      *p_set == &te_fc_cfg_found[k]; */
 extern te_errno cfg_find_pattern_fmt(unsigned int *p_num, cfg_handle **p_set,
                                      const char *ptrn_fmt, ...);
 
