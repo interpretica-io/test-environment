@@ -275,17 +275,17 @@ test_split_param_list(const char *list, char sep, char ***array_p)
 {
     char  **array = NULL;
     char   *ptr = strdup(list);
-    char    size = 0;
+    int     size = 0;
     int     length = 0;
 
     while (1)
     {
         /* Allocate memory if necessary */
-        if (length <= size)
+        if (length >= size)
         {
             TE_REALLOC(array,
                        (size + TEST_LIST_PARAM_CHUNK) * sizeof(char *));
-            memset((char *)array + size, 0,
+            memset(array + size, 0,
                    TEST_LIST_PARAM_CHUNK * sizeof(char *));
             size += TEST_LIST_PARAM_CHUNK;
         }
