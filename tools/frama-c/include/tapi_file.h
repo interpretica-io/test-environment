@@ -60,7 +60,8 @@ extern te_errno tapi_file_append_ta(const char *ta, const char *filename,
     assigns *pbuf;
     ensures \result != 0 ==> *pbuf == \old(*pbuf);
     ensures \result == 0 ==>
-      te_fc_result_str(*pbuf) && strlen(*pbuf) < SIZE_MAX; */
+      te_fc_result_str(*pbuf) && strlen(*pbuf) < SIZE_MAX;
+    ensures \result == 0 ==> te_fc_result_text(*pbuf); */
 extern te_errno tapi_file_read_ta(const char *ta, const char *filename,
                                   char **pbuf);
 

@@ -52,6 +52,7 @@
 #include "tapi_cfg_dcbx.h"
 #include "tapi_cfg_ets.h"
 #include "tapi_cfg_pfc.h"
+#include "tapi_cfg_phy.h"
 #include "tapi_cfg_process.h"
 #include "tapi_cfg_block.h"
 #include "tapi_file.h"

@@ -80,4 +80,10 @@ extern te_errno tapi_cfg_ps_wait(const char *ta, const char *ps_name,
                                  tapi_cfg_ps_exit_status_t *exit_status);
 
 
+/*@ requires te_fc_str(ta) && te_fc_str(ps_name);
+    assigns te_fc_cfg_state; */
+extern te_errno tapi_cfg_ps_set_autorestart(const char *ta,
+                                            const char *ps_name,
+                                            unsigned int value);
+
 #endif /* !__TE_FC_TAPI_CFG_PROCESS_H__ */

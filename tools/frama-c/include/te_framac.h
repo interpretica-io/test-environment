@@ -91,6 +91,12 @@ extern char te_fc_pool[TE_FC_POOL_SIZE];
 #define te_fc_result_ptr(s_) \
     (\exists integer k_; 0 <= k_ < TE_FC_POOL_SIZE && (s_) == &te_fc_pool[k_])
 
+/** The same about a string, all of it is there */
+#define te_fc_result_text(s_) \
+    (0 <= strlen(s_) && \
+     \exists integer k_; 0 <= k_ && k_ + strlen(s_) < TE_FC_POOL_SIZE && \
+     (s_) == &te_fc_pool[k_])
+
 /** A string which TAPI returned */
 #define te_fc_result_str(s_) \
     ((s_) != \null && valid_read_string(s_) && \
@@ -422,7 +428,11 @@ extern int te_fc_strncmp(const char *s1, const char *s2, size_t n);
     ensures \result == \null ||
       (valid_read_string(\result) &&
        \base_addr(\result) == \base_addr(haystack) &&
-       0 <= \result - haystack <= INT_MAX); */
+       0 <= \result - haystack <= INT_MAX);
+    ensures \result != \null && valid_read_string(needle) ==>
+      strlen(needle) <= strlen(\result);
+    ensures \result != \null && valid_read_string(haystack) ==>
+      strlen(\result) <= strlen(haystack); */
 extern char *te_fc_strstr(const char *haystack, const char *needle);
 #define strstr(haystack_, needle_) te_fc_strstr(haystack_, needle_)
 

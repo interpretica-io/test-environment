@@ -35,4 +35,9 @@ extern te_errno rcf_ta_get_file(const char *ta_name, int session,
 extern te_errno rcf_trpoll(rcf_trpoll_csap *csaps, unsigned int n_csaps,
                            unsigned int timeout);
 
+/*@ requires te_fc_str(ta_name) && te_fc_str(rfile);
+    assigns \nothing; */
+extern te_errno rcf_ta_del_file(const char *ta_name, int session,
+                                const char *rfile);
+
 #endif /* !__TE_FC_RCF_API_H__ */
