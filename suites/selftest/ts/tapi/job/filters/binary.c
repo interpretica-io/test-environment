@@ -96,10 +96,11 @@ main(int argc, char **argv)
           te_fc_string_init(&matched) && matched.ptr == \null; */
 
     TEST_STEP("Create the data file");
-    needle = te_make_spec_buf(minlen, maxlen, &needle_len,
-                              binary_needle ?
-                              NEEDLE_PFX "([^>])" NEEDLE_SFX :
-                              NEEDLE_PFX  "([^`\0>])" NEEDLE_SFX);
+    CHECK_NOT_NULL(needle = te_make_spec_buf(minlen, maxlen, &needle_len,
+                                             binary_needle ?
+                                             NEEDLE_PFX "([^>])" NEEDLE_SFX :
+                                             NEEDLE_PFX "([^`\0>])"
+                                             NEEDLE_SFX));
 
     CHECK_RC(tapi_file_create_by_spec_ta(
                  pco_iut->ta, rfile.ptr,
