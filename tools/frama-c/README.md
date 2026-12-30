@@ -102,7 +102,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
-`expand_filters`, `expand_list`, `extract_glob`, `file`, `make_bufs`,
+`expand_filters`, `expand_list`, `extract_glob`, `file`, `lines`, `make_bufs`,
 `strpbrk_balanced` and all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
@@ -110,9 +110,9 @@ and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
 from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
-from `suites/selftest/ts/tools` need `-t`, too. `hexdump`, `lines`,
-`readlink` and `scandir` from `suites/selftest/ts/tools` need `-t`, too; `lines` takes about
-twenty minutes.
+from `suites/selftest/ts/tools` need `-t`, too. `hexdump`,
+`readlink` and `scandir` from `suites/selftest/ts/tools` need `-t`, too. Try
+without it first: `lines` is proved in minutes, but not in an hour with `-t`.
 
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
