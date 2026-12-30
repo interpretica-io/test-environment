@@ -85,4 +85,10 @@ extern te_errno te_snprintf(char *dst, size_t size, const char *fmt, ...);
 #undef TE_SNPRINTF
 #define TE_SNPRINTF(dst_, size_, fmt_...) te_snprintf(dst_, size_, fmt_)
 
+/*@ requires first == \null || te_fc_str(first);
+    requires second == \null || te_fc_str(second);
+    assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern char *te_str_concat(const char *first, const char *second);
+
 #endif /* !__TE_FC_TE_STR_H__ */

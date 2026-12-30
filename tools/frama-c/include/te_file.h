@@ -116,4 +116,39 @@ extern const char *te_fc_scandir_path(int i);
         te_fc_rc_ == TE_EOK ? 0 : te_fc_rc_;                        \
     })
 
+/* What is found and where is not promised, there is a test of it */
+/*@ requires te_fc_str(filename);
+    requires path == \null || te_fc_str(path);
+    requires basename == \null || te_fc_str(basename);
+    requires resolved == \null || \valid(resolved);
+    assigns *resolved;
+    ensures resolved != \null ==> *resolved == \old(*resolved) ||
+      *resolved == \null || te_fc_result_str(*resolved); */
+extern te_errno te_file_resolve_pathname(const char *filename,
+                                         const char *path, int mode,
+                                         const char *basename,
+                                         char **resolved);
+
+/*@ requires te_fc_str(path);
+    assigns \nothing; */
+extern te_errno te_file_check_executable(const char *path);
+
+/* It is NULL if there is no name in the path */
+/*@ requires pathname == \null || te_fc_str(pathname);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_basename(const char *pathname);
+
+/*
+ * Only the case when a new string is made, it is the only one that tests need
+ */
+/*@ requires new_string: result == \null;
+    requires dirname == \null || te_fc_str(dirname);
+    requires path == \null || te_fc_str(path);
+    requires suffix == \null || te_fc_str(suffix);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_file_join_filename(te_string *result, const char *dirname,
+                                   const char *path, const char *suffix);
+
 #endif /* !__TE_FC_TE_FILE_H__ */
