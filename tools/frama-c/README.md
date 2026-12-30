@@ -169,6 +169,9 @@ find such a promise: a verdict cannot be reached because of it.
 - Contents of constant tables and string literals is known only with `-t`, which makes a proof
   several times longer. The values of the index are to be named, too:
   `/*@ assert rows: i == 0 || i == 1; */`.
+- WP of Frama-C 33 takes characters of literals for zeros if it uses contents
+  of constants without `-wp-literals`. `-t` turns both on, do not use
+  `-wp-init-const`, which is the default of Frama-C, alone.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
 - Functions called back are known only for `tapi_cache.h`,

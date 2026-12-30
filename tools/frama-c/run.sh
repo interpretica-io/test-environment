@@ -37,7 +37,7 @@ CPP_FLAGS=
 FUNCS=
 MODE=prove
 VERDICTS=
-TABLES=-wp-no-init-const
+TABLES=(-wp-no-init-const)
 while getopts "i:c:f:vstph" opt; do
     case "$opt" in
         i) TE_INC="$(cd "$OPTARG" && pwd)" ;;
@@ -45,7 +45,8 @@ while getopts "i:c:f:vstph" opt; do
         f) FUNCS="$OPTARG" ;;
         v) VERDICTS=yes ;;
         s) MODE=smoke ;;
-        t) TABLES=-wp-init-const ;;
+        # Without -wp-literals WP takes all characters of literals for zeros
+        t) TABLES=(-wp-init-const -wp-literals) ;;
         p) MODE=parse ;;
         h) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -242,7 +243,7 @@ check() {
         fi
         # Tables in TE headers are constants, their contents make
         # every goal huge, so without -t they are not known
-        args+=(-wp -wp-rte "$TABLES"
+        args+=(-wp -wp-rte "${TABLES[@]}"
                -lib-entry -wp-no-warn-memory-model
                -wp-fct "$funcs"
                -wp-prover "${WP_PROVERS:-alt-ergo,z3,cvc5}"
