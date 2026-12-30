@@ -46,6 +46,8 @@
 #include "tapi_rpc_dirent.h"
 #include "te_file.h"
 #include "tapi_cfg_base.h"
+#include "tapi_cfg_dcbx.h"
+#include "tapi_cfg_block.h"
 #include "tapi_file.h"
 #include "tapi_mem.h"
 

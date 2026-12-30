@@ -17,6 +17,8 @@
 #define __TE_FC_TAPI_RPC_UNISTD_H__
 
 #define rpc_read te_fc_real_rpc_read
+#include <sys/utsname.h>
+
 #include_next "tapi_rpc_unistd.h"
 #undef rpc_read
 
@@ -287,5 +289,21 @@ extern int rpc_pwrite(rcf_rpc_server *rpcs, int fd, const void *buf,
                       size_t count, off_t offset);
 #define rpc_pwrite(rpcs_, fd_, buf_, size_, off_) \
     TE_FC_CALL(rpc_pwrite(rpcs_, fd_, TE_FC_IN(buf_, size_), size_, off_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires \valid(buf);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            *buf;
+    ensures -1 <= \result <= 0;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result == 0;
+    ensures \result == 0 ==>
+      valid_read_string(&buf->sysname[0]) &&
+      valid_read_string(&buf->release[0]) &&
+      valid_read_string(&buf->version[0]) &&
+      valid_read_string(&buf->machine[0]);
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_uname(rcf_rpc_server *rpcs, struct utsname *buf);
+#define rpc_uname(args_...) TE_FC_CALL(rpc_uname(args_))
 
 #endif /* !__TE_FC_TAPI_RPC_UNISTD_H__ */

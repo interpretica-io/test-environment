@@ -94,7 +94,8 @@ are proved with `-v`:
     ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
-`set_restore` and `partial_restore` from `suites/selftest/ts/cs`,
+`set_restore`, `partial_restore`, `dcbx`, `loop` and `uname` from
+`suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
 `expand_filters`, `expand_list`, `extract_glob`, `file`, `strpbrk_balanced` and
@@ -133,6 +134,7 @@ Functions in headers of these suites are proved with `-f`. `truncate` and
 | `conf_api.h`, `tapi_cfg.h` | getting, setting, adding, deleting and finding instances, backups, users |
 | `tapi_cache.h` | cache, without functions called back with an argument |
 | `tapi_cfg_net.h` | setting up networks in prologues |
+| `tapi_cfg_dcbx.h`, `tapi_cfg_block.h` | DCBX mode, loop devices |
 | `te_sockaddr.h` | addresses: from a string, comparison, printing |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
