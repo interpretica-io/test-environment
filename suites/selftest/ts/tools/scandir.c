@@ -32,6 +32,18 @@ typedef struct match_data {
     unsigned int count;
 } match_data;
 
+/* What functions called back change, for proofs only */
+#define TE_FC_CB_ASSIGNS data.count, errno
+#define TE_FC_CB_INVARIANT (0 == 0)
+
+/* How many directories were scanned as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/*@ requires \valid((match_data *)data);
+    requires valid_read_string(((match_data *)data)->dirname);
+    requires te_fc_str(pattern);
+    requires valid_read_string(pathname);
+    assigns ((match_data *)data)->count; */
 static te_errno
 check_match(const char *pattern, const char *pathname, void *data)
 {
@@ -56,6 +68,8 @@ check_match(const char *pattern, const char *pathname, void *data)
     return 0;
 }
 
+/*@ requires valid_read_string(pathname);
+    assigns errno; */
 static te_errno
 do_remove(const char *pattern, const char *pathname, void *data)
 {
@@ -68,6 +82,12 @@ do_remove(const char *pattern, const char *pathname, void *data)
     return TE_OS_RC(TE_MODULE_NONE, errno);
 }
 
+/*@ requires te_fc_str(prefix) && te_fc_str(suffix);
+    requires te_fc_str(nomatch_prefix) && te_fc_str(nomatch_suffix);
+    requires te_fc_str(pattern);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump, errno;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_scandir(unsigned int n_files,
               const char *prefix, const char *suffix,
@@ -79,6 +99,9 @@ check_scandir(unsigned int n_files,
     match_data data = {tmpdir, 0};
 
     CHECK_NOT_NULL(mkdtemp(tmpdir));
+    /*@ loop invariant 0 <= i <= n_files;
+        loop assigns i, te_fc_jump;
+        loop variant n_files - i; */
     for (i = 0; i < n_files; i++)
     {
         char *fname;
@@ -96,9 +119,12 @@ check_scandir(unsigned int n_files,
     CHECK_RC(te_file_scandir(tmpdir, check_match, &data, "%s", pattern));
     if (data.count != n_files)
     {
+        /*@ assert defect: data.count != n_files; */
         TEST_VERDICT("%u files should match '%s', but %u reported", n_files,
                      pattern, data.count);
     }
+    /*@ assert objective_count: data.count == n_files; */
+    //@ ghost te_fc_checked++;
 
     CHECK_RC(te_file_scandir(tmpdir, do_remove, NULL, NULL));
     CHECK_RC(rmdir(tmpdir));
@@ -109,6 +135,7 @@ main(int argc, char **argv)
 {
     unsigned int n_files;
     TEST_START;
+    //@ ghost te_fc_checked = 0;
 
     TEST_GET_UINT_PARAM(n_files);
 
@@ -123,6 +150,8 @@ main(int argc, char **argv)
     check_scandir(n_files, "", "", ".", "", "*");
     check_scandir(n_files, ".", "", "", "", "*");
 
+    /* Every directory counted is as expected, see check_scandir() */
+    /*@ assert objective: te_fc_checked == 4; */
     TEST_SUCCESS;
 
 cleanup:
