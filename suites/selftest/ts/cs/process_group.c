@@ -30,8 +30,6 @@
 
 #include "te_config.h"
 
-#include <stdarg.h>
-
 #include "tapi_test.h"
 #include "conf_api.h"
 #include "te_sleep.h"
@@ -48,49 +46,68 @@
 
 /**
  * Run a one-shot tool as a process entry and return its exit status.
- * The argument list is terminated by @c NULL.
  */
+/*@ requires te_fc_str(ta) && te_fc_str(ps_name) && te_fc_str(exe);
+    requires n_args < UINT_MAX && \valid_read(args + (0 .. n_args - 1));
+    requires \forall integer k; 0 <= k < n_args ==> te_fc_str(args[k]);
+    requires \valid(exit_value);
+    assigns *exit_value, te_fc_cfg_state, te_fc_jump; */
 static void
 run_tool(const char *ta, const char *ps_name, const char *exe,
-         int *exit_value, ...)
+         int *exit_value, const char *const *args, unsigned int n_args)
 {
     tapi_cfg_ps_exit_status_t exit_status;
-    const char *arg;
     unsigned int i;
-    va_list ap;
 
     CHECK_RC(tapi_cfg_ps_add(ta, ps_name, exe, false));
-    va_start(ap, exit_value);
-    for (i = 1; (arg = va_arg(ap, const char *)) != NULL; i++)
-        CHECK_RC(tapi_cfg_ps_add_arg(ta, ps_name, i, arg));
-    va_end(ap);
+    /*@ loop invariant 0 <= i <= n_args;
+        loop assigns i, te_fc_cfg_state, te_fc_jump;
+        loop variant n_args - i; */
+    for (i = 0; i < n_args; i++)
+        CHECK_RC(tapi_cfg_ps_add_arg(ta, ps_name, i + 1, args[i]));
     CHECK_RC(tapi_cfg_ps_start(ta, ps_name));
     CHECK_RC(tapi_cfg_ps_wait(ta, ps_name, CHECK_TIMEOUT_MS, &exit_status));
     CHECK_RC(tapi_cfg_ps_del(ta, ps_name));
 
     if (exit_status.type != TAPI_CFG_PS_EXIT_STATUS_EXITED)
+    {
+        /*@ assert defect: exit_status.type != TAPI_CFG_PS_EXIT_STATUS_EXITED; */
         TEST_FAIL("%s did not exit normally", exe);
+    }
 
     *exit_value = exit_status.value;
 }
+
+/** What child_is_running() returned last, for proofs only */
+//@ ghost bool te_fc_running;
 
 /**
  * Whether a child with the known command line is still running.
  *
  * pgrep exits with 0 when it matched something and 1 when it did not.
  */
+/*@ requires te_fc_str(ta) && te_fc_str(ps_name);
+    assigns te_fc_running, te_fc_cfg_state, te_fc_jump;
+    ensures \result == te_fc_running; */
 static bool
 child_is_running(const char *ta, const char *ps_name)
 {
+    const char *const args[] = {"-fx", CHILD_CMD};
     int value;
 
-    run_tool(ta, ps_name, "pgrep", &value, "-fx", CHILD_CMD, NULL);
+    run_tool(ta, ps_name, "pgrep", &value, args, TE_ARRAY_LEN(args));
     if (value != 0 && value != 1)
+    {
+        /*@ assert defect: value != 0 && value != 1; */
         TEST_FAIL("pgrep exited with unexpected status %d", value);
+    }
 
+    //@ ghost te_fc_running = (value == 0);
     return value == 0;
 }
 
+/*@ requires te_fc_str(ta) && te_fc_str(ps_name);
+    assigns te_fc_cfg_state, te_fc_jump; */
 static void
 start_and_stop(const char *ta, const char *ps_name)
 {
@@ -100,7 +117,10 @@ start_and_stop(const char *ta, const char *ps_name)
 
     rc = tapi_cfg_ps_wait(ta, ps_name, START_TIMEOUT_MS, NULL);
     if (TE_RC_GET_ERROR(rc) != TE_EINPROGRESS)
+    {
+        /*@ assert defect: te_fc_error(rc) != TE_EINPROGRESS; */
         TEST_FAIL("The shell is not running: %r", rc);
+    }
 
     CHECK_RC(tapi_cfg_ps_stop(ta, ps_name));
 
@@ -114,6 +134,8 @@ main(int argc, char *argv[])
     const char *ta = "Agt_A";
     const char *ps_name = "pgroup_shell";
     const char *ign_name = "pgroup_shell_ign";
+    const char *const kill_args[] = {"-9", "-fx", CHILD_CMD};
+    const char *const term_args[] = {"-fx", CHILD_CMD};
     bool stop_group;
     int value;
 
@@ -121,8 +143,8 @@ main(int argc, char *argv[])
 
     TEST_STEP("Kill a child an earlier failed run may have left behind");
     /* SIGKILL: one of the children below ignores SIGTERM */
-    run_tool(ta, "pgroup_pkill0", "pkill", &value, "-9", "-fx", CHILD_CMD,
-             NULL);
+    run_tool(ta, "pgroup_pkill0", "pkill", &value, kill_args,
+             TE_ARRAY_LEN(kill_args));
 
     TEST_STEP("Add a shell process that forks a child and waits for it");
     CHECK_RC(tapi_cfg_ps_add(ta, ps_name, "sh", false));
@@ -134,12 +156,20 @@ main(int argc, char *argv[])
     TEST_STEP("Check that the process group is stopped by default");
     CHECK_RC(tapi_cfg_ps_get_stop_group(ta, ps_name, &stop_group));
     if (!stop_group)
+    {
+        /*@ assert defect: !stop_group; */
         TEST_FAIL("stop_group is expected to be on by default");
+    }
+    //@ ghost bool te_fc_default = stop_group;
 
     TEST_STEP("Start and stop the shell: the child must be gone too");
     start_and_stop(ta, ps_name);
     if (child_is_running(ta, "pgroup_check1"))
+    {
+        /*@ assert defect: te_fc_running; */
         TEST_VERDICT("The child survived a stop with stop_group on");
+    }
+    //@ ghost bool te_fc_left = te_fc_running;
 
     TEST_STEP("Add a shell whose child ignores SIGTERM, start and stop "
               "it: the stop must fall back to SIGKILL for the child");
@@ -155,8 +185,12 @@ main(int argc, char *argv[])
                                  "'; true"));
     start_and_stop(ta, ign_name);
     if (child_is_running(ta, "pgroup_check_ign"))
+    {
+        /*@ assert defect: te_fc_running; */
         TEST_VERDICT("A child ignoring SIGTERM survived a stop "
                      "with stop_group on");
+    }
+    //@ ghost bool te_fc_ign_left = te_fc_running;
     CHECK_RC(tapi_cfg_ps_del(ta, ign_name));
 
     TEST_STEP("Turn stop_group off, start and stop the shell again: "
@@ -164,16 +198,26 @@ main(int argc, char *argv[])
     CHECK_RC(tapi_cfg_ps_set_stop_group(ta, ps_name, false));
     CHECK_RC(tapi_cfg_ps_get_stop_group(ta, ps_name, &stop_group));
     if (stop_group)
+    {
+        /*@ assert defect: stop_group; */
         TEST_FAIL("stop_group did not read back as off");
+    }
 
     start_and_stop(ta, ps_name);
     if (!child_is_running(ta, "pgroup_check2"))
+    {
+        /*@ assert defect: !te_fc_running; */
         TEST_VERDICT("The child did not survive a stop with stop_group off");
+    }
 
     TEST_STEP("Kill the surviving child");
-    run_tool(ta, "pgroup_pkill", "pkill", &value, "-fx", CHILD_CMD, NULL);
+    run_tool(ta, "pgroup_pkill", "pkill", &value, term_args,
+             TE_ARRAY_LEN(term_args));
     if (value != 0)
+    {
+        /*@ assert defect: value != 0; */
         TEST_FAIL("pkill did not find the child it was supposed to kill");
+    }
 
     TEST_STEP("Delete the shell process with its subtree");
     /*
@@ -184,6 +228,8 @@ main(int argc, char *argv[])
     CHECK_RC(cfg_del_instance_fmt(true, "/agent:%s/process:%s",
                                   ta, ps_name));
 
+    /*@ assert objective: te_fc_default && !te_fc_left && !te_fc_ign_left &&
+          !stop_group && te_fc_running && value == 0; */
     TEST_SUCCESS;
 
 cleanup:
