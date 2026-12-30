@@ -491,6 +491,12 @@ extern int te_fc_close(int fd);
 extern int te_fc_rand_range(int min, int max);
 #define rand_range(min_, max_) te_fc_rand_range(min_, max_)
 
+/* The one of libc changes a variable that a loop would have to mention */
+/*@ assigns \nothing;
+    ensures 0 <= \result <= RAND_MAX; */
+extern int te_fc_rand(void);
+#define rand() te_fc_rand()
+
 /* It is an inline function with a huge switch */
 /*@ assigns \nothing;
     ensures err == 0 <==> \result == 0; */

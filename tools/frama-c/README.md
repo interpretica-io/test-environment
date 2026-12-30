@@ -101,7 +101,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon` from
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
-and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
+and `test_subset` from `suites/selftest/ts/trc/distributed`, `alloc`, `expand`,
 `expand_filters`, `expand_list`, `extract_glob`, `file`, `lines`, `make_bufs`, `resolvepath`,
 `string_replace`, `strpbrk_balanced` and all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
