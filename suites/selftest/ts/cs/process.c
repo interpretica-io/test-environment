@@ -71,7 +71,10 @@ main(int argc, char *argv[])
     TEST_STEP("Check that the first process is not running");
     CHECK_RC(tapi_cfg_ps_get_status(ta, ps1_name, &is_running));
     if (is_running)
+    {
+        /*@ assert defect: is_running; */
         TEST_FAIL("The first process is running, but it has been stopped");
+    }
     else
         RING("The first process is expectedly not running");
 
@@ -136,6 +139,7 @@ main(int argc, char *argv[])
     CHECK_RC(tapi_cfg_ps_del(ta, ps1_name));
     CHECK_RC(tapi_cfg_ps_del(ta, ps2_name));
 
+    /*@ assert objective: !is_running; */
     TEST_SUCCESS;
 
 cleanup:

@@ -48,7 +48,10 @@ main(int argc, char *argv[])
     TEST_STEP("Wait for the process to run for %d seconds", timeout_s);
     res = tapi_cfg_ps_wait(ta, ps_name, TE_SEC2MS(timeout_s), NULL);
     if (TE_RC_GET_ERROR(res) != TE_EINPROGRESS)
+    {
+        /*@ assert defect: te_fc_error(res) != TE_EINPROGRESS; */
         TEST_FAIL("Ping is not running");
+    }
 
     TEST_STEP("Send SIGTERM to the process");
     CHECK_RC(tapi_cfg_ps_kill(ta, ps_name, SIGTERM));
@@ -57,11 +60,13 @@ main(int argc, char *argv[])
     CHECK_RC(tapi_cfg_ps_wait(ta, ps_name, 0, &exit_status));
     if (exit_status.type != TAPI_CFG_PS_EXIT_STATUS_SIGNALED)
     {
+        /*@ assert defect: exit_status.type != TAPI_CFG_PS_EXIT_STATUS_SIGNALED; */
         TEST_FAIL("Exit status of the process does not represent that it was "
                   "killed by signal");
     }
     else if (exit_status.value != SIGTERM)
     {
+        /*@ assert defect: exit_status.value != SIGTERM; */
         TEST_FAIL("Exit status value is supposed to be equal to %d (SIGTERM "
                   "signal number), but the real value is %d",
                   SIGTERM, exit_status.value);
@@ -84,6 +89,9 @@ main(int argc, char *argv[])
     TEST_STEP("Delete the process");
     CHECK_RC(tapi_cfg_ps_del(ta, ps_name));
 
+    /*@ assert objective: te_fc_error(res) == TE_EINPROGRESS &&
+          exit_status.type == TAPI_CFG_PS_EXIT_STATUS_SIGNALED &&
+          exit_status.value == SIGTERM; */
     TEST_SUCCESS;
 
 cleanup:

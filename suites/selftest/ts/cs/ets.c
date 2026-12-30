@@ -68,6 +68,11 @@
  * @param origin    Original ETS state.
  * @param target    Where to store the new configuration.
  */
+/*@ requires \valid_read(origin) && \valid(target);
+    requires \separated(origin, target);
+    requires origin->ets_cap > 0;
+    assigns *target;
+    ensures !te_fc_same_ets_tcs(target, &origin->config); */
 static void
 ets_target_make(const tapi_dcb_ets_state *origin, tapi_dcb_ets_config *target)
 {
@@ -81,6 +86,10 @@ ets_target_make(const tapi_dcb_ets_state *origin, tapi_dcb_ets_config *target)
 
     if (origin->ets_cap >= 2)
     {
+        /*@ loop invariant ETS_TEST_TC1_PRIO <= i <= TAPI_DCB_NUM_PRIORITIES;
+            loop assigns i,
+              target->prio_tc[ETS_TEST_TC1_PRIO .. TAPI_DCB_NUM_PRIORITIES - 1];
+            loop variant TAPI_DCB_NUM_PRIORITIES - i; */
         for (i = ETS_TEST_TC1_PRIO; i < TAPI_DCB_NUM_PRIORITIES; i++)
             target->prio_tc[i] = 1;
 
@@ -89,17 +98,31 @@ ets_target_make(const tapi_dcb_ets_state *origin, tapi_dcb_ets_config *target)
         target->tc_bw[0] = ETS_TEST_TC_BW_EQUAL;
         target->tc_bw[1] = ETS_TEST_TC_BW_EQUAL;
 
+        /*@ assert willing: target->willing == origin->config.willing; */
         if (tapi_dcb_ets_config_equal(target, &origin->config))
         {
+            /*@ assert was: origin->config.tc_bw[0 * 8 + 0] ==
+                  ETS_TEST_TC_BW_EQUAL; */
             target->tc_bw[0] = ETS_TEST_TC0_BW_ALT;
             target->tc_bw[1] = ETS_TEST_TC1_BW_ALT;
+            /*@ assert other_bw: target->tc_bw[0 * 8 + 0] !=
+                  origin->config.tc_bw[0]; */
+            /*@ assert changed_bw:
+                  !te_fc_same_ets_tcs(target, &origin->config); */
         }
+        /*@ assert changed: !te_fc_same_ets_tcs(target, &origin->config); */
     }
     else if (origin->config.tc_tsa[0] != TAPI_DCB_TSA_ETS)
     {
         target->tc_tsa[0] = TAPI_DCB_TSA_ETS;
         target->tc_bw[0] = ETS_TEST_TC_BW_ALL;
     }
+    /*@ assert other_tsa: origin->ets_cap < 2 ==>
+          target->tc_tsa[0 * 8 + 0] != origin->config.tc_tsa[0]; */
+    /*@ assert one: origin->ets_cap < 2 ==>
+          !te_fc_same_ets_tcs(target, &origin->config); */
+    /*@ assert many: origin->ets_cap >= 2 ==>
+          !te_fc_same_ets_tcs(target, &origin->config); */
 }
 
 /**
@@ -109,28 +132,44 @@ ets_target_make(const tapi_dcb_ets_state *origin, tapi_dcb_ets_config *target)
  * @param current   Current ETS configuration.
  * @param what      Configuration name for verdicts.
  */
+/*@ requires \valid_read(expected) && \valid_read(current);
+    requires te_fc_str(what);
+    assigns te_fc_jump;
+    ensures te_fc_same_ets(current, expected); */
 static void
 ets_check(const tapi_dcb_ets_config *expected,
           const tapi_dcb_ets_config *current, const char *what)
 {
     if (current->willing != expected->willing)
+    {
+        /*@ assert defect: current->willing != expected->willing; */
         TEST_VERDICT("Unexpected willing state of the %s configuration",
                      what);
+    }
 
     if (memcmp(current->tc_bw, expected->tc_bw,
                sizeof(expected->tc_bw)) != 0)
+    {
+        /*@ assert defect: !te_fc_same_ets_tcs(current, expected); */
         TEST_VERDICT("Unexpected Traffic Class bandwidths of the %s "
                      "configuration", what);
+    }
 
     if (memcmp(current->tc_tsa, expected->tc_tsa,
                sizeof(expected->tc_tsa)) != 0)
+    {
+        /*@ assert defect: !te_fc_same_ets_tcs(current, expected); */
         TEST_VERDICT("Unexpected Traffic Class <-> TSA mapping of the %s "
                      "configuration", what);
+    }
 
     if (memcmp(current->prio_tc, expected->prio_tc,
                sizeof(expected->prio_tc)) != 0)
+    {
+        /*@ assert defect: !te_fc_same_ets_tcs(current, expected); */
         TEST_VERDICT("Unexpected Priority <-> Traffic Class mapping of the "
                      "%s configuration", what);
+    }
 }
 
 int
@@ -161,7 +200,10 @@ main(int argc, char *argv[])
 
     rc = tapi_cfg_ets_get(pco_iut->ta, iut_if->if_name, &current_ets);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to receive ETS configuration: %r", rc);
+    }
 
     origin_ets = current_ets;
 
@@ -174,29 +216,45 @@ main(int argc, char *argv[])
     ets_target_make(&origin_ets, &target_ets.config);
     target_ets.config.willing = false;
 
+    /*@ assert objective_change:
+          !te_fc_same_ets(&target_ets.config, &origin_ets.config); */
     restore_origin_ets = true;
 
     rc = tapi_cfg_ets_set(pco_iut->ta, iut_if->if_name, &target_ets.config);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to set ETS configuration: %r", rc);
+    }
 
     TEST_STEP("Verify ETS configuration");
 
     rc = tapi_cfg_ets_get(pco_iut->ta, iut_if->if_name, &current_ets);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to receive ETS configuration: %r", rc);
+    }
 
     /*
      * The capabilities are read-only, so this only checks that applying
      * the configuration did not change them.
      */
     if (current_ets.ets_cap != origin_ets.ets_cap)
+    {
+        /*@ assert defect: current_ets.ets_cap != origin_ets.ets_cap; */
         TEST_VERDICT("Unexpected number of supported Traffic Classes");
+    }
 
     if (current_ets.cbs != origin_ets.cbs)
+    {
+        /*@ assert defect: current_ets.cbs != origin_ets.cbs; */
         TEST_VERDICT("Unexpected Credit-Based Shaper capability");
+    }
 
     ets_check(&target_ets.config, &current_ets.config, "applied");
+    /*@ assert objective_applied:
+          te_fc_same_ets(&current_ets.config, &target_ets.config); */
 
     TEST_STEP("Restore original ETS configuration");
 
@@ -204,14 +262,22 @@ main(int argc, char *argv[])
 
     rc = tapi_cfg_ets_set(pco_iut->ta, iut_if->if_name, &origin_ets.config);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to restore ETS configuration: %r", rc);
+    }
 
     rc = tapi_cfg_ets_get(pco_iut->ta, iut_if->if_name, &current_ets);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to receive ETS configuration: %r", rc);
+    }
 
     ets_check(&origin_ets.config, &current_ets.config, "restored");
 
+    /*@ assert objective:
+          te_fc_same_ets(&current_ets.config, &origin_ets.config); */
     TEST_SUCCESS;
 
 cleanup:
