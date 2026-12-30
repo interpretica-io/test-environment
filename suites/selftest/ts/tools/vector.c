@@ -70,18 +70,18 @@ check_split(const char *input, bool empty_is_none,
                          "got '%s', but expected '%s'",
                          i, ptr, chunks[i]);
         }
+    }
 
-        for (i = 0; i < n_chunks; i++)
+    for (i = 0; i < n_chunks; i++)
+    {
+        const char *ptr = TE_VEC_GET(const char *, &strvec, i + n_chunks);
+
+        CHECK_NOT_NULL(ptr);
+        if (strcmp(chunks[i], ptr) != 0)
         {
-            const char *ptr = TE_VEC_GET(const char *, &strvec, i + n_chunks);
-
-            CHECK_NOT_NULL(ptr);
-            if (strcmp(chunks[i], ptr) != 0)
-            {
-                TEST_VERDICT("New %u'th chunk of '%s' is '%s', "
-                             "but expected '%s'",
-                             i, input, ptr, chunks[i]);
-            }
+            TEST_VERDICT("New %u'th chunk of '%s' is '%s', "
+                         "but expected '%s'",
+                         i, input, ptr, chunks[i]);
         }
     }
 
