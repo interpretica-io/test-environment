@@ -347,6 +347,17 @@ extern void te_fc_memmove(uint8_t *dst, const uint8_t *src, size_t n);
     assigns \nothing;
     ensures \result == 0 <==> te_fc_same_bytes(s1, n, 1, s2); */
 extern int te_fc_memcmp(const uint8_t *s1, const uint8_t *s2, size_t n);
+
+/** The argument is a pointer to flags */
+#define TE_FC_FLAGS(buf_) \
+    _Generic((buf_), bool *: true, const bool *: true, default: false)
+
+/*@ requires \valid_read(s1 + (0 .. n - 1));
+    requires \valid_read(s2 + (0 .. n - 1));
+    assigns \nothing;
+    ensures \result == 0 <==>
+      \forall integer i; 0 <= i < n ==> s1[i] == s2[i]; */
+extern int te_fc_memcmp_flags(const bool *s1, const bool *s2, size_t n);
 #define memcmp(s1_, s2_, n_) \
     ({                                                              \
         TE_FC_CHECK_IN(s1_, n_);                                    \
@@ -354,6 +365,9 @@ extern int te_fc_memcmp(const uint8_t *s1, const uint8_t *s2, size_t n);
         TE_FC_BYTES(s1_) && TE_FC_BYTES(s2_) ?                      \
             te_fc_memcmp((const uint8_t *)(s1_),                    \
                          (const uint8_t *)(s2_), n_) :              \
+        TE_FC_FLAGS(s1_) && TE_FC_FLAGS(s2_) ?                      \
+            te_fc_memcmp_flags((const bool *)(s1_),                 \
+                               (const bool *)(s2_), n_) :           \
             te_fc_any();                                            \
     })
 

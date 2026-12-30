@@ -27,4 +27,11 @@ extern void te_log_message(const char *file, unsigned int line,
         args_;                                                      \
     } while (0)
 
+/* The test is aborted: it gives no verdict, so there is nothing to prove */
+/*@ assigns \nothing;
+    ensures never_returns: \false; */
+extern void te_fc_fatal_error(void);
+#undef TE_FATAL_ERROR
+#define TE_FATAL_ERROR(fmt_...) te_fc_fatal_error()
+
 #endif /* !__TE_FC_LOGGER_API_H__ */
