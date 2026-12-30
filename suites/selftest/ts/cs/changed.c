@@ -29,16 +29,33 @@ typedef struct statistics {
     size_t sum;
 } statistics;
 
+/* What functions called back change, for proofs only */
+#define TE_FC_CB_ASSIGNS actual, te_fc_jump
+#define TE_FC_CB_INVARIANT (0 == 0)
+
+/* How many times regions were as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/*@ requires te_fc_str(tag);
+    requires \valid((statistics *)ctx);
+    assigns *(statistics *)ctx, te_fc_jump; */
 static te_errno
 do_stat(const char *tag, size_t start, size_t len, void *ctx)
 {
     statistics *stat = ctx;
+    const char *const exp_tag = CHANGE_TAG;
 
-    if (strcmp(tag, CHANGE_TAG) != 0)
+    if (strcmp(tag, exp_tag) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(tag, exp_tag); */
         TEST_VERDICT("Unexpected tag '%s'", tag);
+    }
 
     if (start + len < start)
+    {
+        /*@ assert defect: (size_t)(start + len) < start; */
         TEST_VERDICT("Overflow detected");
+    }
 
     stat->count++;
     stat->sum += start;
@@ -50,6 +67,9 @@ do_stat(const char *tag, size_t start, size_t len, void *ctx)
     return TE_EAGAIN;
 }
 
+/*@ requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_cfg_state, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_region_stat(statistics expected)
 {
@@ -59,6 +79,7 @@ check_region_stat(statistics expected)
 
     if (expected.count != actual.count)
     {
+        /*@ assert defect: expected.count != actual.count; */
         TEST_VERDICT("Actual number of regions (%zu) is different "
                      "from the expected one (%zu)", actual.count,
                      expected.count);
@@ -66,6 +87,7 @@ check_region_stat(statistics expected)
 
     if (expected.min != actual.min)
     {
+        /*@ assert defect: expected.min != actual.min; */
         TEST_VERDICT("Actual lowest changed position (%zu) is different "
                      "from the expected one (%zu)", actual.min,
                      expected.min);
@@ -73,6 +95,7 @@ check_region_stat(statistics expected)
 
     if (expected.max != actual.max)
     {
+        /*@ assert defect: expected.max != actual.max; */
         TEST_VERDICT("Actual highest changed position (%zu) is different "
                      "from the expected one (%zu)", actual.max,
                      expected.max);
@@ -80,12 +103,22 @@ check_region_stat(statistics expected)
 
     if (expected.sum != actual.sum)
     {
+        /*@ assert defect: expected.sum != actual.sum; */
         TEST_VERDICT("Actual sum of starting positions (%zu) is different "
                      "from the expected one (%zu)", actual.sum,
                      expected.sum);
     }
+
+    /*@ assert objective_stat: actual.count == expected.count &&
+          actual.min == expected.min && actual.max == expected.max &&
+          actual.sum == expected.sum; */
+    //@ ghost te_fc_checked++;
 }
 
+#undef TE_FC_CB_ASSIGNS
+#define TE_FC_CB_ASSIGNS te_fc_jump
+
+/*@ assigns \nothing; */
 static te_errno
 stub(const char *tag, size_t start, size_t len, void *ctx)
 {
@@ -101,6 +134,7 @@ int
 main(int argc, char **argv)
 {
     TEST_START;
+    //@ ghost te_fc_checked = 0;
 
     TEST_STEP("Testing simple adding of regions");
     CHECK_RC(tapi_cfg_changed_add_region(CHANGE_TAG, 0, 100));
@@ -189,6 +223,8 @@ main(int argc, char **argv)
     check_region_stat((statistics){.count = 0, .min = SIZE_MAX, .max = 0,
                                    .sum = 0});
 
+    /* Every check counted succeeded, see check_region_stat() */
+    /*@ assert objective: te_fc_checked == 19; */
     TEST_SUCCESS;
 
 cleanup:
