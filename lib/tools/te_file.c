@@ -551,6 +551,12 @@ te_file_write_string_va(const te_string *src, size_t fitlen,
     ssize_t actual;
     size_t remaining = fitlen == 0 ? src->len : fitlen;
 
+    if (src->len == 0 && fitlen != 0)
+    {
+        ERROR("Cannot get %zu bytes by repeating an empty string", fitlen);
+        return TE_EINVAL;
+    }
+
     te_string_append_va(&pathname, path_fmt, args);
 
     fd  = open(pathname.ptr, O_WRONLY | flags, mode);
