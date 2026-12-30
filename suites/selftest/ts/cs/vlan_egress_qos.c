@@ -63,6 +63,9 @@
 /** PCP of the mapping inside the backup */
 #define EGRESS_QOS_TEST_PCP_BACKUP 2
 
+/* How many mappings were as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
 /**
  * Check that a priority maps to a PCP.
  *
@@ -71,6 +74,10 @@
  * @param pcp       PCP expected.
  * @param what      What is checked, for verdicts.
  */
+/*@ requires te_fc_str(ta) && te_fc_str(what);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_cfg_state, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 egress_qos_check(const char *ta, uint32_t prio, uint8_t pcp,
                  const char *what)
@@ -81,7 +88,11 @@ egress_qos_check(const char *ta, uint32_t prio, uint8_t pcp,
                                                   EGRESS_QOS_TEST_VID,
                                                   prio, &got));
     if (got != pcp)
+    {
+        /*@ assert defect: got != pcp; */
         TEST_VERDICT("%s: PCP %u read back instead of %u", what, got, pcp);
+    }
+    //@ ghost te_fc_checked++;
 }
 
 /**
@@ -91,6 +102,10 @@ egress_qos_check(const char *ta, uint32_t prio, uint8_t pcp,
  * @param prio      Socket priority.
  * @param what      What is checked, for verdicts.
  */
+/*@ requires te_fc_str(ta) && te_fc_str(what);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_cfg_state, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 egress_qos_check_none(const char *ta, uint32_t prio, const char *what)
 {
@@ -102,9 +117,11 @@ egress_qos_check_none(const char *ta, uint32_t prio, const char *what)
                                               &got);
     if (TE_RC_GET_ERROR(rc) != TE_ENOENT)
     {
+        /*@ assert defect: te_fc_error(rc) != TE_ENOENT; */
         TEST_VERDICT("%s: the mapping read back as %r instead of TE_ENOENT",
                      what, rc);
     }
+    //@ ghost te_fc_checked++;
 }
 
 int
@@ -121,6 +138,7 @@ main(int argc, char *argv[])
     bool vlan_created = false;
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
     TEST_GET_PCO(pco_iut);
 
     TEST_STEP("Create a veth pair and a VLAN over its first end.");
@@ -128,7 +146,10 @@ main(int argc, char *argv[])
                      EGRESS_QOS_TEST_IF) == 0)
     {
         if_created = true;
+    {
+        /*@ assert defect: if_created; */
         TEST_VERDICT("The test interface exists before the test");
+    }
     }
 
     rc = tapi_cfg_base_if_add_veth(pco_iut->ta, EGRESS_QOS_TEST_IF,
@@ -154,7 +175,10 @@ main(int argc, char *argv[])
                                   "egress_qos:*", pco_iut->ta,
                                   EGRESS_QOS_TEST_IF, EGRESS_QOS_TEST_VID));
     if (n != 0)
+    {
+        /*@ assert defect: n != 0; */
         TEST_VERDICT("A new VLAN lists %u mappings", n);
+    }
     free(handles);
     handles = NULL;
 
@@ -172,11 +196,15 @@ main(int argc, char *argv[])
                                   "egress_qos:*", pco_iut->ta,
                                   EGRESS_QOS_TEST_IF, EGRESS_QOS_TEST_VID));
     if (n != 1)
+    {
+        /*@ assert defect: n != 1; */
         TEST_VERDICT("%u mappings are listed instead of 1", n);
+    }
     CHECK_RC(cfg_get_inst_name_type(handles[0], CVT_UINT32,
                                     CFG_IVP(&listed_prio)));
     if (listed_prio != EGRESS_QOS_TEST_PRIO)
     {
+        /*@ assert defect: listed_prio != EGRESS_QOS_TEST_PRIO; */
         TEST_VERDICT("The mapping is listed as priority %u instead of %u",
                      listed_prio, EGRESS_QOS_TEST_PRIO);
     }
@@ -197,7 +225,10 @@ main(int argc, char *argv[])
                               pco_iut->ta, EGRESS_QOS_TEST_IF,
                               EGRESS_QOS_TEST_VID, EGRESS_QOS_TEST_PRIO);
     if (TE_RC_GET_ERROR(rc) != TE_EINVAL)
+    {
+        /*@ assert defect: te_fc_error(rc) != TE_EINVAL; */
         TEST_VERDICT("Setting PCP 0 returned %r instead of TE_EINVAL", rc);
+    }
     egress_qos_check(pco_iut->ta, EGRESS_QOS_TEST_PRIO,
                      EGRESS_QOS_TEST_PCP_NEW, "After the refused PCP 0");
 
@@ -224,6 +255,9 @@ main(int argc, char *argv[])
                           "After restoring the backup");
     CHECK_RC(cfg_release_backup(&backup));
 
+    /* Every mapping counted is as expected, see egress_qos_check*() */
+    /*@ assert objective: te_fc_checked == 6 && n == 1 &&
+          listed_prio == EGRESS_QOS_TEST_PRIO; */
     TEST_SUCCESS;
 
 cleanup:
