@@ -19,6 +19,15 @@ typedef struct opaque_t {
     int     num_found;
 } opaque_t;
 
+/* What cb_func() does, for proofs only */
+#define TE_FC_CB_ASSIGNS op.num_found
+#define TE_FC_CB_INVARIANT op.num_found == te_fc_calls_
+
+/*@ requires \valid((opaque_t *)opaque);
+    requires 0 <= ((opaque_t *)opaque)->num_found < INT_MAX;
+    assigns ((opaque_t *)opaque)->num_found;
+    ensures ((opaque_t *)opaque)->num_found ==
+      \old(((opaque_t *)opaque)->num_found) + 1; */
 static te_errno
 cb_func(cfg_handle handle, void *opaque)
 {
@@ -29,12 +38,17 @@ cb_func(cfg_handle handle, void *opaque)
     op->num_found++;
 
     rc = cfg_get_oid_str(handle, &oid);
+    if (rc != 0)
+        return rc;
+
     if (op->expected_found)
         RING("Found '%s'", oid);
     else
         ERROR("Unexpectedly found '%s'", oid);
 
-    return rc;
+    free(oid);
+
+    return 0;
 }
 
 int
@@ -60,6 +74,11 @@ main(int argc, char **argv)
     CHECK_RC(tapi_cache_del("%s", instance));
     TEST_STEP("Check whether it has not removed unexpected instances");
     op.expected_found = true;
+    //@ ghost int kept = 0;
+    /*@ loop invariant 0 <= kept <= i <= num_expected_existing;
+        loop invariant test_ok <==> kept == i;
+        loop assigns i, kept, test_ok, op.num_found;
+        loop variant num_expected_existing - i; */
     for (i = 0; i < num_expected_existing; i++)
     {
         op.num_found = 0;
@@ -70,9 +89,16 @@ main(int argc, char **argv)
             ERROR("Unexpected removed '%s'", expected_existing[i]);
             ERROR_VERDICT("Unexpected instances have been removed");
         }
+        //@ ghost if (op.num_found > 0) kept++;
     }
     TEST_STEP("Check whether it has removed requested instances properly");
     op.expected_found = false;
+    //@ ghost int gone = 0;
+    /*@ loop invariant 0 <= gone <= i <= num_expected_missing;
+        loop invariant test_ok <==>
+          kept == num_expected_existing && gone == i;
+        loop assigns i, gone, test_ok, op.num_found;
+        loop variant num_expected_missing - i; */
     for (i = 0; i < num_expected_missing; i++)
     {
         op.num_found = 0;
@@ -82,11 +108,18 @@ main(int argc, char **argv)
             test_ok = false;
             ERROR_VERDICT("Requested instances have not been removed");
         }
+        //@ ghost if (op.num_found == 0) gone++;
     }
 
     if (!test_ok)
+    {
+        /*@ assert defect: kept < num_expected_existing ||
+              gone < num_expected_missing; */
         TEST_FAIL("Delete operation works improperly");
+    }
 
+    /*@ assert objective: kept == num_expected_existing &&
+          gone == num_expected_missing; */
     TEST_SUCCESS;
 
 cleanup:
