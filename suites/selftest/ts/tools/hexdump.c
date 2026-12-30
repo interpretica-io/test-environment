@@ -32,7 +32,7 @@
 
 /*@ requires \valid_read(exp + (0 .. exp_len - 1));
     requires \valid_read(act + (0 .. act_len - 1));
-    requires valid_read_string(exp_dump);
+    requires te_fc_str(exp_dump);
     requires te_fc_checked < INT_MAX;
     assigns te_fc_checked;
     ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */

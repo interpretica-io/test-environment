@@ -23,7 +23,7 @@
 #include "te_str.h"
 
 /*@ assigns \nothing;
-    ensures valid_read_string(\result); */
+    ensures te_fc_str(\result); */
 static const char*
 versions_comparison_res_to_str(int relation)
 {
@@ -43,8 +43,8 @@ versions_comparison_res_to_str(int relation)
  * @param v2     Second version.
  *
  */
-/*@ requires valid_read_string(v1) && valid_read_string(v2);
-    requires valid_read_string(expect);
+/*@ requires te_fc_str(v1) && te_fc_str(v2);
+    requires te_fc_str(expect);
     requires te_fc_compared < INT_MAX;
     assigns te_fc_relation, te_fc_compared;
     ensures as_expected: te_fc_same_str(expect, te_fc_relation);

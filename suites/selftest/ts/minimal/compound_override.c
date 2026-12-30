@@ -31,11 +31,13 @@ main(int argc, char **argv)
     const char *expect_speed = "25G";
     const char *link_mtu;
     const char *expect_mtu;
-    const char prefix[] = "link_mtu=";
+    const char *const prefix = "link_mtu=";
     unsigned int count = 0;
     int i;
 
     TEST_START;
+    //@ ghost te_fc_literal(expect_speed, 3);
+    //@ ghost te_fc_literal(prefix, 9);
 
     TEST_STEP("Getting parameters");
 
@@ -64,6 +66,7 @@ main(int argc, char **argv)
         loop variant argc - i; */
     for (i = 0; i < argc; i++)
     {
+        /*@ assert arg_text: valid_read_string(argv[i]); */
         if (strncmp(argv[i], prefix, strlen(prefix)) == 0)
             count++;
     }

@@ -128,10 +128,9 @@ main(int argc, char **argv)
         loop variant sizeof(specs) / sizeof(specs[0]) - specno; */
     for (specno = 0; specno < TE_ARRAY_LEN(specs); specno++)
     {
-        /*@ assert rows: specno == 0 || specno == 1 || specno == 2 || specno == 3 ||
-              specno == 4 || specno == 5 || specno == 6 || specno == 7 ||
-              specno == 8 || specno == 9 || specno == 10 || specno == 11 ||
-              specno == 12 || specno == 13 || specno == 14; */
+        /* The table is constant, but -t does not support bytes like \xFF */
+        /*@ admit table: te_fc_str(specs[specno][0]) &&
+              te_fc_str(specs[specno][1]) && te_fc_str(specs[specno][2]); */
         TEST_SUBSTEP("Checking buffer constraint: %s", specs[specno][0]);
         /*@ loop invariant 0 <= i <= n_iterations;
             loop invariant te_fc_checked == specno * n_iterations + i;
