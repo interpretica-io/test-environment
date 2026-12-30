@@ -132,6 +132,31 @@ unproved_goals() {
         "$1"
 }
 
+# Check that every verdict can be reached: its goal is false, so it has to stay
+# not proved. A goal may be split into parts, one for a way to the verdict. Not
+# every way has to be possible, but at least one.
+reachable() {
+    grep -oE '"(goal|passed)": *("[^"]*"|true|false)' "$1" | awk '
+        /^"goal"/ {
+            name = $0
+            sub(/^"goal": *"/, "", name)
+            sub(/(_part[0-9]+)?"$/, "", name)
+            all[name] = 1
+        }
+        /false$/ { reached[name] = 1 }
+        END {
+            for (name in all) {
+                n++
+                if (!(name in reached)) {
+                    print "Out of reach: " name
+                    bad = 1
+                }
+            }
+            exit bad || !n
+        }
+    '
+}
+
 # Print places where a verdict is given without a reason
 unjustified() {
     awk '
@@ -204,6 +229,8 @@ check() {
     args=(-machdep "$WORK/$MACHDEP"
           -kernel-warn-key attrs:unknown=inactive
           -kernel-warn-key typing:incompatible-types-call=inactive
+          -cpp-frama-c-compliant
+          -cpp-command="$FC_DIR/cpp.sh %o %args %i"
           -cpp-extra-args="-include $WORK/$AXIOMS \
 -include te_framac_all.h -D_GNU_SOURCE $probe \
 -I$FC_DIR/include -I$FC_DIR/libc -I$TE_INC $CPP_FLAGS")
@@ -221,7 +248,8 @@ check() {
                -wp-prover "${WP_PROVERS:-alt-ergo,z3,cvc5}"
                -wp-timeout "${WP_TIMEOUT:-15}" -wp-par "${WP_PAR:-4}"
                -wp-model "${WP_MODEL:-Typed+Cast}" -wp-cache none)
-        [[ "$MODE" != smoke ]] || args+=(-wp-prop contradiction)
+        [[ "$MODE" != smoke ]] || args+=(-wp-prop contradiction
+                                      -wp-report-json "$WORK/goals.json")
     fi
 
     log="$WORK/log"
@@ -230,8 +258,7 @@ check() {
         return 1
     fi
     if [[ "$MODE" == smoke ]]; then
-        # These goals are false, so all have to stay not proved
-        if ! grep -qE '^\[wp\] Proved goals: +0 / [1-9]' "$log"; then
+        if ! reachable "$WORK/goals.json"; then
             report "$log"
             echo "$file: a verdict is never given, or contracts are" \
                  "contradictory, or there are no verdicts" >&2
