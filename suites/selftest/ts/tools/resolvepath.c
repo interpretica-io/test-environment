@@ -26,6 +26,15 @@
 #include "te_str.h"
 #include "te_file.h"
 
+/* How many names were treated as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/*@ requires te_fc_str(file) && te_fc_str(expected);
+    requires path == \null || te_fc_str(path);
+    requires basename == \null || te_fc_str(basename);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_file(const char *file, const char *path, int mode, const char *basename,
            const char *expected)
@@ -37,16 +46,25 @@ check_file(const char *file, const char *path, int mode, const char *basename,
     CHECK_NOT_NULL(resolved);
     if (strcmp(resolved, expected) != 0)
     {
+        /*@ assert defect: !te_fc_same_str(resolved, expected); */
         TEST_VERDICT("'%s' is resolved to '%s', but expected '%s'", file,
                      resolved, expected);
     }
+    /*@ assert objective_file: te_fc_same_str(resolved, expected); */
+    //@ ghost te_fc_checked++;
     free(resolved);
 }
 
 
+/*@ requires te_fc_str(file);
+    requires path == \null || te_fc_str(path);
+    requires basename == \null || te_fc_str(basename);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_nofile(const char *file, const char *path, int mode, const char *basename,
-             unsigned expected_rc)
+             te_errno expected_rc)
 {
     te_errno rc;
     char *resolved = NULL;
@@ -54,22 +72,37 @@ check_nofile(const char *file, const char *path, int mode, const char *basename,
     rc = te_file_resolve_pathname(file, path, mode, basename, NULL);
     if (TE_RC_GET_ERROR(rc) != expected_rc)
     {
+        /*@ assert defect: te_fc_error(rc) != expected_rc; */
         TEST_VERDICT("Unexpected status for '%s', expected %r, got %r",
                      file, expected_rc, rc);
     }
+    //@ ghost te_errno te_fc_first = rc;
     rc = te_file_resolve_pathname(file, path, mode, basename, &resolved);
     if (TE_RC_GET_ERROR(rc) != expected_rc)
     {
+        /*@ assert defect: te_fc_error(rc) != expected_rc; */
         TEST_VERDICT("Unexpected status for '%s', expected %r, got %r",
                      file, expected_rc, rc);
     }
     if (resolved != NULL)
     {
+        /*@ assert defect: resolved != \null; */
         TEST_VERDICT("'%s' resolved to '%s' despite being absent",
                      file, resolved);
     }
+    /*@ assert objective_nofile: te_fc_error(te_fc_first) == expected_rc &&
+          te_fc_error(rc) == expected_rc &&
+          resolved == \null; */
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_str(expected);
+    requires dirname == \null || te_fc_str(dirname);
+    requires path == \null || te_fc_str(path);
+    requires suffix == \null || te_fc_str(suffix);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_join(const char *dirname, const char *path, const char *suffix,
            const char *expected)
@@ -79,9 +112,12 @@ check_join(const char *dirname, const char *path, const char *suffix,
     CHECK_NOT_NULL(result);
     if (strcmp(result, expected) != 0)
     {
+        /*@ assert defect: !te_fc_same_str(result, expected); */
         TEST_VERDICT("'%s' + '%s' + '%s' should be '%s', but got '%s'",
                      dirname, path, suffix, expected, result);
     }
+    /*@ assert objective_join: te_fc_same_str(result, expected); */
+    //@ ghost te_fc_checked++;
     free(result);
 }
 
@@ -94,6 +130,7 @@ main(int argc, char **argv)
     char *tmp_basename = NULL;
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
 
     TEST_STEP("Testing absolute executable filename resolving");
     CHECK_RC(te_file_check_executable("/usr/bin/yes"));
@@ -157,6 +194,8 @@ main(int argc, char **argv)
     check_join("dirname", "relative", ".suffix", "dirname/relative.suffix");
     check_join("/", "relative", NULL, "/relative");
 
+    /* Every name counted was treated as expected, see check_*() */
+    /*@ assert objective: te_fc_checked == 32; */
     TEST_SUCCESS;
 
 cleanup:
