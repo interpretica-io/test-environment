@@ -20,6 +20,8 @@ Usage: $(basename "$0") -i <include dir> [options] <test.c>...
               before every TEST_VERDICT and TEST_FAIL
   -s          check that every verdict of the test can be reached and the
               contracts used by it are not contradictory
+  -t          use the contents of constant tables, those in headers too: every
+              goal becomes larger
   -p          only parse the tests
 
 Environment: FRAMA_C (frama-c), WP_PROVERS (alt-ergo,z3,cvc5),
@@ -35,13 +37,15 @@ CPP_FLAGS=
 FUNCS=
 MODE=prove
 VERDICTS=
-while getopts "i:c:f:vsph" opt; do
+TABLES=-wp-no-init-const
+while getopts "i:c:f:vstph" opt; do
     case "$opt" in
         i) TE_INC="$(cd "$OPTARG" && pwd)" ;;
         c) CPP_FLAGS="$OPTARG" ;;
         f) FUNCS="$OPTARG" ;;
         v) VERDICTS=yes ;;
         s) MODE=smoke ;;
+        t) TABLES=-wp-init-const ;;
         p) MODE=parse ;;
         h) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -210,8 +214,8 @@ check() {
             return 1
         fi
         # Tables in TE headers are constants, their contents make
-        # every goal huge
-        args+=(-wp -wp-rte -wp-no-init-const
+        # every goal huge, so without -t they are not known
+        args+=(-wp -wp-rte "$TABLES"
                -lib-entry -wp-no-warn-memory-model
                -wp-fct "$funcs"
                -wp-prover "${WP_PROVERS:-alt-ergo,z3,cvc5}"

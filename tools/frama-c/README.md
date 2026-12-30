@@ -97,7 +97,8 @@ So are `user`, `local_instance`, `unused_backup` and `set_restore` from
 `suites/selftest/ts/cs`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get` and `tc_actualize_unregistered` from
-`suites/selftest/ts/tapi/cache`.
+`suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t` and
+about ten minutes.
 
 `suites/selftest/ts/tapi/job/filters/binary.c` is annotated, but not proved:
 11 goals of 89 about releasing jobs and strings remain, and more time for
@@ -137,7 +138,9 @@ of success.
 
 ## Limitations
 
-- Contents of constant tables is not known (`-wp-no-init-const`).
+- Contents of constant tables is known only with `-t`, which makes a proof
+  several times longer. The values of the index are to be named, too:
+  `/*@ assert rows: i == 0 || i == 1; */`.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
 - A jump out of a function is not seen in `main()`: what leaks only then is
