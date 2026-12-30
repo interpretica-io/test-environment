@@ -57,6 +57,8 @@ main(int argc, char *argv[])
                                         LOCAL_SEQ_LOCAL));
 
     TEST_STEP("Fail without committing the local change");
+    /* It is to fail always, what is checked is what happens after it */
+    /*@ assert defect: \true; */
     TEST_FAIL("The test fails with a local command sequence open");
 
 cleanup:
