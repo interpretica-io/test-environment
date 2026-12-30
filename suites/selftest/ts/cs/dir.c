@@ -51,10 +51,13 @@ main(int argc, char **argv)
 
 #define GET_DIR(_label, _var, _kind) \
     do {                                                                \
+        const char *dir;                                                \
+                                                                        \
         (_var) = tapi_cfg_base_get_ta_dir(pco_iut->ta, (_kind));        \
-        if (te_str_is_null_or_empty(_var))                              \
+        dir = (_var);                                                   \
+        if (te_str_is_null_or_empty(dir))                               \
         {                                                               \
-            /*@ assert defect: _var == \null || *_var == 0; */          \
+            /*@ assert defect: dir == \null || *dir == 0; */            \
             TEST_VERDICT("Cannot get the " _label " directory");        \
         }                                                               \
         RING("The " _label " directory on %s is %s",                    \
