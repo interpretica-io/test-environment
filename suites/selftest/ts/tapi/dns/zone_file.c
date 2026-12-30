@@ -130,7 +130,8 @@ main(int argc, char **argv)
                                 .addr = (struct sockaddr *)&addr_sin
                             };
 
-    tapi_dns_zone_file_create(pco_iut->ta, resource, 3, NULL, NULL, &zone_file);
+    CHECK_RC(tapi_dns_zone_file_create(pco_iut->ta, resource, 3, NULL, NULL,
+                                       &zone_file));
     rc = tapi_file_read_ta(pco_iut->ta, zone_file, &recieved_zone_file_data);
     if (rc != 0)
         TEST_VERDICT("Failed to read zone file");

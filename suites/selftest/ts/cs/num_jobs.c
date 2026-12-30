@@ -70,9 +70,9 @@ get_pair_expr_result(te_string *res_expr, unsigned int *res_value,
     te_string_append(res_expr, "%s", type);
 
     if (te_str_strip_prefix(type, TAPI_CFG_CPU_NPROC_FACTOR) != NULL)
-        tapi_cfg_get_all_threads(ta, &threads , NULL);
+        CHECK_RC(tapi_cfg_get_all_threads(ta, &threads, NULL));
     else if (te_str_strip_prefix(type, TAPI_CFG_CPU_NCORES_FACTOR) != NULL)
-        tapi_cfg_get_cpu_cores(ta, &threads, NULL);
+        CHECK_RC(tapi_cfg_get_cpu_cores(ta, &threads, NULL));
     else
         TEST_VERDICT("Failed to parse type");
 

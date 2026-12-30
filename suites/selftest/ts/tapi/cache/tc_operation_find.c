@@ -32,6 +32,8 @@ cb_func(cfg_handle handle, void *opaque)
     int       i;
 
     rc = cfg_get_oid_str(handle, &oid);
+    if (rc != 0)
+        return rc;
 
     for (i = 0; i < op->num_expected_found; i++)
     {
@@ -45,7 +47,7 @@ cb_func(cfg_handle handle, void *opaque)
             break;
         }
     }
-    if (rc == 0 && i == op->num_expected_found)
+    if (i == op->num_expected_found)
     {
         ERROR_VERDICT("Found unexpected value: '%s'", oid);
         rc = TE_EEXIST;
