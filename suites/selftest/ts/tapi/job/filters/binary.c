@@ -87,6 +87,14 @@ main(int argc, char **argv)
                     }),
             }));
 
+    /*@ assert created: dd_job != \null && te_fc_job_usable(dd_job) &&
+          dd_job->te_fc_state == TE_FC_LIVE &&
+          dd_job->te_fc_factory == factory &&
+          factory->te_fc_state == TE_FC_LIVE; */
+    /*@ assert strings: te_fc_string_init(&rfile) &&
+          te_fc_string_init(&dd_if_param) && te_fc_string_init(&dd_bs_param) &&
+          te_fc_string_init(&matched) && matched.ptr == \null; */
+
     TEST_STEP("Create the data file");
     needle = te_make_spec_buf(minlen, maxlen, &needle_len,
                               binary_needle ?
@@ -115,6 +123,14 @@ main(int argc, char **argv)
                      },
                      {.kind = TAPI_FILE_CHUNK_SPEC_KIND_END}
                  }));
+
+    /*@ assert kept: dd_job != \null && te_fc_job_usable(dd_job) &&
+          dd_job->te_fc_state == TE_FC_LIVE &&
+          dd_job->te_fc_factory == factory &&
+          factory->te_fc_state == TE_FC_LIVE; */
+    /*@ assert strings_kept: te_fc_string_init(&rfile) &&
+          te_fc_string_init(&dd_if_param) && te_fc_string_init(&dd_bs_param) &&
+          te_fc_string_init(&matched) && matched.ptr == \null; */
 
     TEST_STEP("Start the job");
     CHECK_RC(tapi_job_start(dd_job));
