@@ -109,8 +109,9 @@ all of `timer` from `suites/selftest/ts/tools`,
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
 from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
-from `suites/selftest/ts/tools` need `-t`, too. `hexdump`, `readlink` and `scandir`
-from `suites/selftest/ts/tools` need `-t`, too.
+from `suites/selftest/ts/tools` need `-t`, too. `hexdump`, `lines`, `readlink` and
+`scandir` from `suites/selftest/ts/tools` need `-t`, too; `lines` takes about
+twenty minutes.
 
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
