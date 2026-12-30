@@ -97,7 +97,7 @@ are proved with `-v`:
     ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
-`set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `phy`, `process`, `process_ping`, `loop`, `uname`, `num_jobs`,
+`set_restore`, `partial_restore`, `dcbx`, `ets`, `pfc`, `phy`, `process`, `process_output`, `process_ping`, `loop`, `uname`, `num_jobs`,
 `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon` from
 `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
@@ -175,7 +175,9 @@ find such a promise: a verdict cannot be reached because of it.
 - Files with literals which have bytes from `0x80` are refused with `-t`: WP
   takes such bytes for negative ones, but `char` is unsigned here, so anything
   could be proved. Say with `admit table` that entries of a constant table are
-  strings, see `make_bufs`. It is the only use of `admit` besides parameters.
+  strings, see `make_bufs`, or with `admit literal` that a literal is one if
+  `-t` takes hours, see `process_output`. There is no other use of `admit`
+  besides parameters.
 - In a large test provers do not see that a literal is a string. Call
   `//@ ghost te_fc_literal(name, length);` before it is used: it is proved in
   the self-test and not trusted. Ask for `te_fc_str()` rather than for
