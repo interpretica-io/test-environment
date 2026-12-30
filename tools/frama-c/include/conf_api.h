@@ -306,6 +306,10 @@ extern te_errno cfg_verify_backup(const char *name);
     assigns te_fc_cfg_state; */
 extern te_errno cfg_restore_backup(const char *name);
 
+/*@ requires te_fc_str(ta) && te_fc_str(name);
+    assigns te_fc_cfg_state; */
+extern te_errno cfg_restore_backup_ta(const char *ta, const char *name);
+
 /*@ requires te_fc_str(name);
     assigns te_fc_cfg_state; */
 extern te_errno cfg_restore_backup_nohistory(const char *name);
