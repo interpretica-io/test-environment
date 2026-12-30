@@ -34,13 +34,18 @@ main(int argc, char **argv)
     TEST_STEP("Check that timer's status is unavailable before starting");
     rc = te_timer_expired(&timer);
     if (TE_RC_GET_ERROR(rc) != TE_EINVAL)
+    {
+        /*@ assert defect: te_fc_error(rc) != TE_EINVAL; */
         TEST_VERDICT("Timer's status unexpectedly available before starting");
+    }
 
+    //@ ghost te_errno idle = rc;
     TEST_STEP("Check that timer can start");
     rc = te_timer_start(&timer, timeout_s);
     if (rc != 0)
     {
         ERROR_ARTIFACT("Starting timer failed with error %r", rc);
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to start timer");
     }
 
@@ -51,25 +56,45 @@ main(int argc, char **argv)
     if (rc != 0)
     {
         if (TE_RC_GET_ERROR(rc) == TE_ETIMEDOUT)
+        {
+            /*@ assert defect: te_fc_error(rc) == TE_ETIMEDOUT; */
             TEST_VERDICT("Timer expired too early");
+        }
         else
+        {
+            /*@ assert defect: rc != 0 && te_fc_error(rc) != TE_ETIMEDOUT; */
             TEST_VERDICT("Unexpected timer's status: %r", rc);
+        }
     }
 
+    //@ ghost te_errno early = rc;
     VSLEEP(2, "waiting until timer finishes");
     rc = te_timer_expired(&timer);
     if (rc == 0)
+    {
+        /*@ assert defect: rc == 0; */
         TEST_VERDICT("Timer did not expire on time");
+    }
     else if (TE_RC_GET_ERROR(rc) != TE_ETIMEDOUT)
+    {
+        /*@ assert defect: rc != 0 && te_fc_error(rc) != TE_ETIMEDOUT; */
         TEST_VERDICT("Unexpected timer's status: %r", rc);
+    }
 
+    //@ ghost te_errno late = rc;
     TEST_STEP("Check that timer can keep expired status");
     rc = te_timer_expired(&timer);
     if (TE_RC_GET_ERROR(rc) == TE_ETIMEDOUT)
         RING("Timer keeps expired status");
     else
+    {
+        /*@ assert defect: te_fc_error(rc) != TE_ETIMEDOUT; */
         TEST_VERDICT("Timer did not save expired status");
+    }
 
+    /*@ assert objective: te_fc_error(idle) == TE_EINVAL && early == 0 &&
+          te_fc_error(late) == TE_ETIMEDOUT &&
+          te_fc_error(rc) == TE_ETIMEDOUT; */
     TEST_SUCCESS;
 
 cleanup:

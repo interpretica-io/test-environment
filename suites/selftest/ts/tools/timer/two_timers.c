@@ -52,7 +52,10 @@ main(int argc, char **argv)
     TEST_SUBSTEP("Check that the long timer run while the short one expired");
     rc_long = te_timer_expired(&timer_long);
     if (TE_RC_GET_ERROR(rc_long) == TE_ETIMEDOUT)
+    {
+        /*@ assert defect: te_fc_error(rc_long) == TE_ETIMEDOUT; */
         TEST_VERDICT("Long timer unexpectedly expired");
+    }
     else if (rc_long == 0)
         RING("Long timer is running");
     else
@@ -62,10 +65,14 @@ main(int argc, char **argv)
     if (TE_RC_GET_ERROR(rc_short) == TE_ETIMEDOUT)
         RING("Short timer expired");
     else if (rc_short == 0)
+    {
+        /*@ assert defect: rc_short == 0; */
         TEST_VERDICT("Short timer did not expire on time");
+    }
     else
         CHECK_RC(rc_short);
 
+    //@ ghost te_errno early = rc_long;
     TEST_STEP("Wait until the long timer expires");
     VSLEEP(TIMEOUT_LONG_S - TIMEOUT_SHORT_S + 1,
            "waiting until long timer finishes");
@@ -73,10 +80,16 @@ main(int argc, char **argv)
     if (TE_RC_GET_ERROR(rc_long) == TE_ETIMEDOUT)
         RING("Long timer expired");
     else if (rc_long == 0)
+    {
+        /*@ assert defect: rc_long == 0; */
         TEST_VERDICT("Long timer did not expire on time");
+    }
     else
         CHECK_RC(rc_long);
 
+    /*@ assert objective: early == 0 &&
+          te_fc_error(rc_short) == TE_ETIMEDOUT &&
+          te_fc_error(rc_long) == TE_ETIMEDOUT; */
     TEST_SUCCESS;
 
 cleanup:

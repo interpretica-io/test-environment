@@ -57,9 +57,11 @@ main(int argc, char **argv)
         ERROR("Expected '%s', got '%s'",
               te_string_value(&expected),
               te_string_value(&actual));
+        /*@ assert defect: !te_fc_same_str(expected.ptr, actual.ptr); */
         TEST_VERDICT("Unexpected expansion");
     }
 
+    /*@ assert objective: te_fc_same_str(expected.ptr, actual.ptr); */
     TEST_SUCCESS;
 
 cleanup:

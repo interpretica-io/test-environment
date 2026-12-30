@@ -37,10 +37,12 @@ main(int argc, char *argv[])
     rc = rcf_trpoll(NULL, 1, 0);
     if (TE_RC_GET_ERROR(rc) != TE_EFAULT)
     {
+        /*@ assert defect: te_fc_error(rc) != TE_EFAULT; */
         TEST_FAIL("rcf_trpoll(NULL, 1, 0) returned %r instead of %r",
                   rc, TE_EFAULT);
     }
 
+    /*@ assert objective: te_fc_error(rc) == TE_EFAULT; */
     TEST_SUCCESS;
 
 cleanup:
