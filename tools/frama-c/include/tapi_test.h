@@ -177,4 +177,43 @@ extern uintmax_t test_get_value_bin_unit_param(int argc, char **argv,
 #define test_get_value_bin_unit_param(args_...) \
     TE_FC_CALL(test_get_value_bin_unit_param(args_))
 
+/*
+ * Values of all lists are here. They are never changed, neither by the
+ * mocks nor, as they can only be read, by a test.
+ */
+extern char *te_fc_lists[TE_FC_POOL_SIZE];
+
+/*
+ * A list of @p len_ strings which TAPI returned. All elements of the array
+ * are strings: provers find an element of it easier than one of the list.
+ */
+#define te_fc_result_list(list_, len_) \
+    ((\exists integer k_; 0 <= k_ <= TE_FC_POOL_SIZE - (len_) && \
+      (list_) == &te_fc_lists[k_]) && \
+     \valid_read((list_) + (0 .. (len_) - 1)) && \
+     (\forall integer n_; 0 <= n_ < TE_FC_POOL_SIZE ==> \
+      te_fc_result_str(te_fc_lists[n_])))
+
+/*@ requires te_fc_str(list);
+    assigns \nothing;
+    ensures \result >= 1; */
+extern int te_fc_list_len(const char *list);
+
+/*@ requires len >= 1;
+    assigns \nothing;
+    ensures te_fc_result_list(\result, len); */
+extern char **te_fc_list(int len);
+
+/*
+ * The list is assigned here and not by the contract: then WP does not need
+ * the address of the variable, and it is easier for provers.
+ */
+#define test_split_param_list(list_, sep_, array_p_) \
+    ({                                                  \
+        int te_fc_len_ = te_fc_list_len(list_);         \
+                                                        \
+        *(array_p_) = te_fc_list(te_fc_len_);           \
+        te_fc_len_;                                     \
+    })
+
 #endif /* !__TE_FC_TAPI_TEST_H__ */

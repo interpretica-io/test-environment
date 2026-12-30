@@ -254,6 +254,29 @@ extern te_errno cfg_add_instance_local_fmt(cfg_handle *p_handle,
                                            cfg_val_type type, const void *val,
                                            const char *oid_fmt, ...);
 
+/*@ requires te_fc_str(oid);
+    requires p_handle == \null || \valid(p_handle);
+    assigns *p_handle, te_fc_cfg_state; */
+extern te_errno cfg_add_instance_str(const char *oid, cfg_handle *p_handle,
+                                     cfg_val_type type, ...);
+
+/*@ requires fmt_not_null: te_fc_str(suboid_fmt);
+    requires p_handle == \null || \valid(p_handle);
+    assigns *p_handle, te_fc_cfg_state; */
+extern te_errno cfg_add_instance_child_fmt(cfg_handle *p_handle,
+                                           cfg_val_type type, const void *val,
+                                           cfg_handle parent,
+                                           const char *suboid_fmt, ...);
+
+/*@ requires \valid(oid);
+    assigns *oid;
+    ensures \result != 0 ==> *oid == \null;
+    ensures \result == 0 ==> te_fc_result_str(*oid); */
+extern te_errno cfg_get_oid_str(cfg_handle handle, char **oid);
+
+/*@ assigns te_fc_cfg_state; */
+extern te_errno cfg_wait_changes(void);
+
 /*@ assigns te_fc_cfg_state; */
 extern te_errno cfg_del_instance(cfg_handle handle, bool with_children);
 

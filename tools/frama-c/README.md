@@ -95,7 +95,9 @@ are proved with `-v`:
 
 So are `user`, `local_instance`, `unused_backup` and `set_restore` from
 `suites/selftest/ts/cs`, and `cfg_basic_operations` from
-`suites/selftest/ts/tapi/job`.
+`suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
+`tc_operation_add_get` and `tc_actualize_unregistered` from
+`suites/selftest/ts/tapi/cache`.
 
 `suites/selftest/ts/tapi/job/filters/binary.c` is annotated, but not proved:
 11 goals of 89 about releasing jobs and strings remain, and more time for
@@ -118,6 +120,9 @@ Functions in headers of these suites are proved with `-f`. `truncate` and
 | `tapi_file.h`, `tapi_cfg_base.h` | files on Test Agents, their directories |
 | `te_file.h` | files of the Engine |
 | `conf_api.h`, `tapi_cfg.h` | getting, setting, adding, deleting and finding instances, backups, users |
+| `tapi_cache.h` | cache, without functions called back with an argument |
+| `tapi_cfg_net.h` | setting up networks in prologues |
+| `te_sockaddr.h` | addresses: from a string, comparison, printing |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
 | `te_sleep.h`, `logger_api.h`, `te_log_stack.h` | delays and logs |
@@ -132,6 +137,7 @@ of success.
 
 ## Limitations
 
+- Contents of constant tables is not known (`-wp-no-init-const`).
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
 - A jump out of a function is not seen in `main()`: what leaks only then is
