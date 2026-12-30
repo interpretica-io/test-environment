@@ -11,7 +11,11 @@
 #define te_string_reset te_fc_real_te_string_reset
 #define te_string_move  te_fc_real_te_string_move
 #define te_string_value te_fc_real_te_string_value
+#define te_string_cut te_fc_real_te_string_cut
+#define te_string_cut_beginning te_fc_real_te_string_cut_beginning
 #include_next "te_string.h"
+#undef te_string_cut
+#undef te_string_cut_beginning
 #undef te_string_reset
 #undef te_string_move
 #undef te_string_value
@@ -163,5 +167,44 @@ extern void te_fc_lines_cut(te_string *str);
         te_fc_lines_cut(te_fc_lines_);                              \
         te_fc_rc_ == TE_EOK ? 0 : te_fc_rc_;                        \
     })
+
+/*
+ * What is in the string after a replacement and how long it is, is not
+ * promised: there is a test of it
+ */
+/*@ requires initialised: te_fc_string_init(str);
+    requires buf == \null || buf_len == 0 ||
+      \valid_read(buf + (0 .. buf_len - 1));
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_init(str);
+    ensures \old(str->ptr) != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern void te_string_replace_buf(te_string *str,
+                                  size_t seg_start, size_t seg_len,
+                                  const char *buf, size_t buf_len);
+
+/*@ requires initialised: te_fc_string_init(str);
+    requires fmt == \null || te_fc_str(fmt);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_init(str);
+    ensures \old(str->ptr) != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern size_t te_string_replace(te_string *str,
+                                size_t seg_start, size_t seg_len,
+                                const char *fmt, ...);
+
+/*@ requires initialised: te_fc_string_init(str);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_init(str);
+    ensures \old(str->ptr) != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern void te_string_cut(te_string *str, size_t len);
+
+/*@ requires initialised: te_fc_string_init(str);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_init(str);
+    ensures \old(str->ptr) != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern void te_string_cut_beginning(te_string *str, size_t len);
 
 #endif /* !__TE_FC_STRING_H__ */

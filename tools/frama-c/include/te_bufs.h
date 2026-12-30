@@ -91,4 +91,24 @@ extern char *te_make_printable_buf(size_t min, size_t max, size_t *p_len);
     ensures \valid(\result + (0 .. len - 1)); */
 extern char *te_make_printable_buf_by_len(size_t len);
 
+/** What te_compare_iovecs() returned last */
+extern bool te_fc_same_iovecs;
+
+/** All that the vectors point to is there */
+#define te_fc_iovecs(vec_, num_) \
+    (\valid_read((vec_) + (0 .. (num_) - 1)) && \
+     \forall integer v_; 0 <= v_ < (num_) ==> \
+     (vec_)[v_].iov_base == \null || (vec_)[v_].iov_len == 0 || \
+     \valid_read((char *)(vec_)[v_].iov_base + \
+                 (0 .. (vec_)[v_].iov_len - 1)))
+
+/* What the vectors have to be alike is only said by the result */
+/*@ requires expected: te_fc_iovecs(exp, n_exp);
+    requires actual: te_fc_iovecs(actual, n_actual);
+    assigns te_fc_same_iovecs;
+    ensures \result == te_fc_same_iovecs; */
+extern bool te_compare_iovecs(size_t n_exp, const struct iovec *exp,
+                              size_t n_actual, const struct iovec *actual,
+                              unsigned int log_level);
+
 #endif /* !__TE_FC_BUFS_H__ */
