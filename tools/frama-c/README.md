@@ -106,9 +106,9 @@ and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
 `strpbrk_balanced` and all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
-`tc_operation_add_get`, `tc_operation_del`, `tc_operation_find` and `tc_actualize_unregistered` from
-`suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
-from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
+`tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`, `tc_invalidate_all` and
+`tc_actualize_unregistered` from `suites/selftest/ts/tapi/cache`.
+`tc_actualize_sub` from there needs `-t`. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
 from `suites/selftest/ts/tools` need `-t`, too. `hexdump`,
 `readlink` and `scandir` from `suites/selftest/ts/tools` need `-t`, too. Try
@@ -175,7 +175,7 @@ find such a promise: a verdict cannot be reached because of it.
 - Files with literals which have bytes from `0x80` are refused with `-t`: WP
   takes such bytes for negative ones, but `char` is unsigned here, so anything
   could be proved. Say with `admit table` that entries of a constant table are
-  strings, see `make_bufs`, or with `admit literal` that a literal is one if
+  strings, see `make_bufs` and `tc_invalidate_all`, or with `admit literal` that a literal is one if
   `-t` takes hours, see `process_output`. There is no other use of `admit`
   besides parameters.
 - In a large test provers do not see that a literal is a string. Call

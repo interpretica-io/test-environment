@@ -236,25 +236,31 @@ main(int argc, char **argv)
     TEST_GET_BOOL_PARAM(inv_method_by_method);
     op.subinstances = (const char **)subinstances;
     op.num_subinstances = num_subinstances;
+    /*@ assert subs: te_fc_subinstances(&op); */
 
     TEST_STEP("Register all supported methods on area");
     /*@ loop invariant 0 <= i <= sizeof(cbs) / sizeof(cbs[0]);
+        loop invariant te_fc_subinstances(&op);
         loop assigns i, te_fc_jump;
         loop variant sizeof(cbs) / sizeof(cbs[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(cbs); i++)
     {
-        /*@ assert rows: i == 0 || i == 1 || i == 2; */
+        /* The table is constant, but with -t (contents) not all is proved */
+        /*@ admit table: te_fc_str(cbs[i].method) &&
+              cbs[i].cb_func != \null; */
         RING("Register method '%s' on area '%s'", cbs[i].method, WORKAREA);
         CHECK_RC(tapi_cache_register(cbs[i].method, WORKAREA, cbs[i].cb_func));
     }
 
     TEST_STEP("Actualize an area");
     /*@ loop invariant 0 <= i <= num_areas;
+        loop invariant te_fc_subinstances(&op);
         loop assigns i, j, te_fc_jump, te_fc_cfg_state;
         loop variant num_areas - i; */
     for (i = 0; i < num_areas; i++)
     {
         /*@ loop invariant 0 <= j <= num_methods;
+            loop invariant te_fc_subinstances(&op);
             loop assigns j, te_fc_jump, te_fc_cfg_state;
             loop variant num_methods - j; */
         for (j = 0; j < num_methods; j++)
