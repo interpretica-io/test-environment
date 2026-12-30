@@ -97,7 +97,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `set_restore` and `partial_restore` from `suites/selftest/ts/cs`,
 `multi_line_indent` from `suites/selftest/ts/minimal`, `test_exact`, `test_new`
 and `test_subset` from `suites/selftest/ts/trc/distributed`, `expand`,
-`expand_filters` and all of `timer` from `suites/selftest/ts/tools`,
+`expand_filters`, `file` and all of `timer` from `suites/selftest/ts/tools`,
 `poll_null_csaps` and `poll_zero_csaps` from `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get` and `tc_actualize_unregistered` from
@@ -109,8 +109,8 @@ Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
 
 `suites/selftest/ts/tapi/job/filters/binary.c` is annotated, but not proved:
-11 goals of 89 about releasing jobs and strings remain, and more time for
-provers does not help.
+its objective and verdicts are, but not three goals of 93, that the job is
+released right on every way to the cleanup. It takes more than twenty minutes.
 
 Functions in headers of these suites are proved with `-f`. `truncate` and
 `file_get_growing` take several minutes, the others take a minute or two.

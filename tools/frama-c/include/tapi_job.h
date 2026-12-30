@@ -317,6 +317,8 @@ extern void tapi_job_simple_receive(const tapi_job_channel_set_t filters,
     requires empty: val->ptr == \null;
     assigns val->ptr, val->size, val->len;
     ensures \result == 0 ==> te_fc_string(val);
+    ensures \result == 0 && val->len > 0 ==>
+      \valid_read(val->ptr + (0 .. val->len));
     ensures \result != 0 ==> val->ptr == \null; */
 extern te_errno tapi_job_receive_single(tapi_job_channel_t *filter,
                                         te_string *val, int timeout_ms);
