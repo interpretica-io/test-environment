@@ -109,8 +109,8 @@ all of `timer` from `suites/selftest/ts/tools`,
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` and `tc_invalidate_all`
 from there need `-t` and about ten minutes. `compound_list` and `compound_override` from
 `suites/selftest/ts/minimal`, `base64`, `netaddr` and `str_compare_versions`
-from `suites/selftest/ts/tools` need `-t`, too. `hexdump` and `readlink` from
-`suites/selftest/ts/tools` need `-t`, too.
+from `suites/selftest/ts/tools` need `-t`, too. `hexdump`, `readlink` and `scandir`
+from `suites/selftest/ts/tools` need `-t`, too.
 
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
@@ -168,7 +168,9 @@ find such a promise: a verdict cannot be reached because of it.
   `/*@ assert rows: i == 0 || i == 1; */`.
 - A loop needs `loop invariant` and `loop assigns`, a function called from
   `main()` needs a contract. Without them WP forgets what was known before.
-- Functions called back are known only for `tapi_cache.h`.
+- Functions called back are known only for `tapi_cache.h`,
+  `te_string_process_lines()` and `te_file_scandir()`. The last two call the
+  function themselves, like `tapi_cache_find()`.
   `tapi_cache_find()` calls the function itself, see `TE_FC_CB_INVARIANT`.
   `tapi_cache_actualize()` does not know what was registered: that these
   functions do not change variables of the test is promised by the test, see

@@ -83,6 +83,14 @@ extern char te_fc_pool[TE_FC_POOL_SIZE];
 #define te_fc_str(s_) \
     ((s_) != \null && \valid_read(s_))
 
+/**
+ * Memory which TAPI returned. WP forgets that a string is valid when a
+ * function with local variables returns, but not this: use it in contracts
+ * of helpers which give strings to their caller.
+ */
+#define te_fc_result_ptr(s_) \
+    (\exists integer k_; 0 <= k_ < TE_FC_POOL_SIZE && (s_) == &te_fc_pool[k_])
+
 /** A string which TAPI returned */
 #define te_fc_result_str(s_) \
     ((s_) != \null && valid_read_string(s_) && \
@@ -388,7 +396,9 @@ extern int te_fc_strcmp(const char *s1, const char *s2);
 /*@ requires te_fc_str(s1);
     requires te_fc_str(s2);
     assigns \nothing;
-    ensures \result == 0 <==> te_fc_same_strn(s1, s2, n); */
+    ensures \result == 0 <==> te_fc_same_strn(s1, s2, n);
+    ensures \result == 0 && valid_read_string(s1) &&
+      valid_read_string(s2) && n <= strlen(s2) ==> n <= strlen(s1); */
 extern int te_fc_strncmp(const char *s1, const char *s2, size_t n);
 #define strncmp(s1_, s2_, n_) te_fc_strncmp(s1_, s2_, n_)
 
@@ -437,6 +447,12 @@ extern int te_fc_close(int fd);
     ensures min <= \result <= max; */
 extern int te_fc_rand_range(int min, int max);
 #define rand_range(min_, max_) te_fc_rand_range(min_, max_)
+
+/* It is an inline function with a huge switch */
+/*@ assigns \nothing;
+    ensures err == 0 <==> \result == 0; */
+extern te_errno te_fc_rc_os2te(int err);
+#define te_rc_os2te(err_) te_fc_rc_os2te(err_)
 
 /** What te_fc_error() means, for ghost code: it cannot call functions */
 #define TE_FC_GHOST_ERROR(rc_) ((rc_) % 0x1000000)

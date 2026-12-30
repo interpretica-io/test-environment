@@ -80,6 +80,8 @@ extern bool te_compare_bufs(const void *exp_buf, size_t exp_len,
       \valid(\result + (0 .. *p_len - 1));
     ensures \result != \null && valid_read_string(\result) &&
       strlen(\result) < SIZE_MAX;
+    ensures max < TE_FC_POOL_SIZE ==> te_fc_result_ptr(\result);
+    ensures p_len != \null && min > 0 ==> strlen(\result) == *p_len - 1;
     ensures \valid(\result + (0 .. min - 1)); */
 extern char *te_make_printable_buf(size_t min, size_t max, size_t *p_len);
 

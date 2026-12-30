@@ -60,7 +60,9 @@ extern char *te_readlink_fmt(const char *path_fmt, ...);
 /*@ requires te_fc_str(template) && \valid(template + (0 .. strlen(template)));
     assigns template[0 .. strlen(template) - 1];
     ensures \result == \null || \result == template;
-    ensures te_fc_str(template); */
+    ensures te_fc_str(template);
+    ensures \old(valid_read_string(template)) ==>
+      valid_read_string(template); */
 extern char *te_fc_mkdtemp(char *template);
 #define mkdtemp(template_) te_fc_mkdtemp(template_)
 
@@ -70,5 +72,47 @@ extern char *te_fc_mkdtemp(char *template);
     ensures \result >= -1; */
 extern long te_fc_pathconf(const char *path, int name);
 #define pathconf(path_, name_) te_fc_pathconf(path_, name_)
+
+/*@ requires \valid(total);
+    requires te_fc_str(dirname);
+    requires pattern_fmt == \null || te_fc_str(pattern_fmt);
+    assigns *total;
+    ensures *total >= 0; */
+extern te_errno te_fc_scandir_open(int *total, const char *dirname,
+                                   const char *pattern_fmt, ...);
+
+/*@ assigns \nothing;
+    ensures pattern_fmt == \null ==> \result == \null;
+    ensures pattern_fmt != \null ==> te_fc_result_str(\result); */
+extern const char *te_fc_scandir_pattern(const char *pattern_fmt, ...);
+
+/* That it starts with the name of the directory is what tests check */
+/*@ assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern const char *te_fc_scandir_path(int i);
+
+/* It calls the function itself, see te_string_process_lines() */
+#define te_file_scandir(dirname_, cb_func_, opaque_, pattern_fmt_...) \
+    ({                                                              \
+        int te_fc_total_;                                           \
+        int te_fc_calls_ = 0;                                       \
+        te_errno te_fc_rc_ =                                        \
+            te_fc_scandir_open(&te_fc_total_, dirname_, pattern_fmt_); \
+        const char *te_fc_pattern_ = te_fc_scandir_pattern(pattern_fmt_); \
+                                                                    \
+        /*@ loop invariant 0 <= te_fc_calls_;                       \
+            loop invariant te_fc_calls_ <= te_fc_total_;            \
+            loop invariant TE_FC_CB_INVARIANT;                      \
+            loop assigns te_fc_calls_, te_fc_rc_, TE_FC_CB_ASSIGNS; \
+            loop variant te_fc_total_ - te_fc_calls_; */            \
+        while (te_fc_rc_ == 0 && te_fc_calls_ < te_fc_total_)       \
+        {                                                           \
+            te_fc_rc_ = cb_func_(te_fc_pattern_,                    \
+                                 te_fc_scandir_path(te_fc_calls_),  \
+                                 opaque_);                          \
+            te_fc_calls_++;                                         \
+        }                                                           \
+        te_fc_rc_ == TE_EOK ? 0 : te_fc_rc_;                        \
+    })
 
 #endif /* !__TE_FC_TE_FILE_H__ */

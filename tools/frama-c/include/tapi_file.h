@@ -85,7 +85,7 @@ extern char *tapi_file_create(size_t len, char *buf, bool random);
 
 /* The mock of unlink() from libc demands a literal it knows */
 /*@ requires te_fc_str(path);
-    assigns \nothing; */
+    assigns \result, errno; */
 extern int te_fc_unlink(const char *path);
 #define unlink(path_) te_fc_unlink(path_)
 

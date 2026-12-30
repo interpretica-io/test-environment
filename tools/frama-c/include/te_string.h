@@ -121,4 +121,47 @@ extern void te_string_encode_base64(te_string *str, size_t len,
 extern te_errno te_string_decode_base64(te_string *str,
                                         const char *base64str);
 
+/*@ requires te_fc_string_init(str);
+    assigns \nothing;
+    ensures \result >= 0; */
+extern int te_fc_lines_total(const te_string *str);
+
+/*@ assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern char *te_fc_line(int i);
+
+/* How much is left is what tests check */
+/*@ requires te_fc_string_init(str);
+    assigns str->ptr, str->len;
+    ensures te_fc_string(str);
+    ensures \old(str->ptr) == \null <==> str->ptr == \null;
+    ensures str->ptr != \null ==> te_fc_result_str(str->ptr); */
+extern void te_fc_lines_cut(te_string *str);
+
+/*
+ * It calls the function for some lines, how many is not promised. The test
+ * tells what the function changes and what is true before and after the call
+ * as TE_FC_CB_ASSIGNS and TE_FC_CB_INVARIANT, like for tapi_cache_find().
+ */
+#define te_string_process_lines(str_, complete_, cb_func_, opaque_) \
+    ({                                                              \
+        te_string *te_fc_lines_ = (str_);                           \
+        int te_fc_total_ = te_fc_lines_total(te_fc_lines_);         \
+        int te_fc_calls_ = 0;                                       \
+        te_errno te_fc_rc_ = 0;                                     \
+                                                                    \
+        /*@ loop invariant 0 <= te_fc_calls_;                       \
+            loop invariant te_fc_calls_ <= te_fc_total_;            \
+            loop invariant TE_FC_CB_INVARIANT;                      \
+            loop assigns te_fc_calls_, te_fc_rc_, TE_FC_CB_ASSIGNS; \
+            loop variant te_fc_total_ - te_fc_calls_; */            \
+        while (te_fc_rc_ == 0 && te_fc_calls_ < te_fc_total_)       \
+        {                                                           \
+            te_fc_rc_ = cb_func_(te_fc_line(te_fc_calls_), opaque_); \
+            te_fc_calls_++;                                         \
+        }                                                           \
+        te_fc_lines_cut(te_fc_lines_);                              \
+        te_fc_rc_ == TE_EOK ? 0 : te_fc_rc_;                        \
+    })
+
 #endif /* !__TE_FC_STRING_H__ */
