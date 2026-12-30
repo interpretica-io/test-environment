@@ -22,10 +22,13 @@
 #include "te_config.h"
 #include "tapi_test.h"
 
+/*@ requires argc >= 0 && \valid_read(argv + (0 .. argc - 1));
+    requires \forall integer k; 0 <= k < argc ==> valid_read_string(argv[k]); */
 int
 main(int argc, char **argv)
 {
     const char *link_speed;
+    const char *expect_speed = "25G";
     const char *link_mtu;
     const char *expect_mtu;
     const char prefix[] = "link_mtu=";
@@ -43,12 +46,22 @@ main(int argc, char **argv)
     RING("link_speed = %s, link_mtu = %s, expect_mtu = %s",
          link_speed, link_mtu, expect_mtu);
 
-    if (strcmp(link_speed, "25G") != 0)
-        TEST_FAIL("link_speed is '%s', expected '25G'", link_speed);
+    if (strcmp(link_speed, expect_speed) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(link_speed, expect_speed); */
+        TEST_FAIL("link_speed is '%s', expected '%s'",
+                  link_speed, expect_speed);
+    }
 
     if (strcmp(link_mtu, expect_mtu) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(link_mtu, expect_mtu); */
         TEST_FAIL("link_mtu is '%s', expected '%s'", link_mtu, expect_mtu);
+    }
 
+    /*@ loop invariant 0 <= i <= argc && count <= i;
+        loop assigns i, count;
+        loop variant argc - i; */
     for (i = 0; i < argc; i++)
     {
         if (strncmp(argv[i], prefix, strlen(prefix)) == 0)
@@ -56,8 +69,13 @@ main(int argc, char **argv)
     }
 
     if (count != 1)
+    {
+        /*@ assert defect: count != 1; */
         TEST_FAIL("link_mtu is passed %u times, expected once", count);
+    }
 
+    /*@ assert objective: te_fc_same_str(link_speed, expect_speed) &&
+          te_fc_same_str(link_mtu, expect_mtu) && count == 1; */
     TEST_SUCCESS;
 
 cleanup:

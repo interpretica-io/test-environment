@@ -30,8 +30,12 @@ main(int argc, char **argv)
     TEST_GET_INT_PARAM(a);
 
     if (a != 1)
+    {
+        /*@ assert defect: a != 1; */
         TEST_VERDICT("a is equal to %d", a);
+    }
 
+    /*@ assert objective: a == 1; */
     TEST_SUCCESS;
 
 cleanup:

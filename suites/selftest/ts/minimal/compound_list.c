@@ -35,12 +35,25 @@
  *
  * @return Number of matching entries.
  */
+/*@ requires argc >= 0 && \valid_read(argv + (0 .. argc - 1));
+    requires \forall integer k; 0 <= k < argc ==> valid_read_string(argv[k]);
+    requires valid_read_string(prefix);
+    requires last == \null || \valid(last);
+    requires \separated(last, argv + (0 .. argc - 1));
+    assigns *last;
+    ensures \result <= argc;
+    ensures \result > 0 && last != \null ==> valid_read_string(*last); */
 static unsigned int
 count_prefixed(int argc, char **argv, const char *prefix, const char **last)
 {
     unsigned int count = 0;
     int i;
 
+    /*@ loop invariant 0 <= i <= argc && count <= i;
+        loop invariant count > 0 && last != \null ==>
+          valid_read_string(*last);
+        loop assigns i, count, *last;
+        loop variant argc - i; */
     for (i = 0; i < argc; i++)
     {
         if (strncmp(argv[i], prefix, strlen(prefix)) == 0)
@@ -63,11 +76,19 @@ count_prefixed(int argc, char **argv, const char *prefix, const char **last)
  *
  * @return Index of the entry or @c -1 if there is none.
  */
+/*@ requires argc >= 0 && \valid_read(argv + (0 .. argc - 1));
+    requires \forall integer k; 0 <= k < argc ==> valid_read_string(argv[k]);
+    requires valid_read_string(prefix);
+    assigns \nothing;
+    ensures -1 <= \result < argc; */
 static int
 find_prefixed(int argc, char **argv, const char *prefix)
 {
     int i;
 
+    /*@ loop invariant 0 <= i <= argc;
+        loop assigns i;
+        loop variant argc - i; */
     for (i = 0; i < argc; i++)
     {
         if (strncmp(argv[i], prefix, strlen(prefix)) == 0)
@@ -77,12 +98,15 @@ find_prefixed(int argc, char **argv, const char *prefix)
     return -1;
 }
 
+/*@ requires argc >= 0 && \valid_read(argv + (0 .. argc - 1));
+    requires \forall integer k; 0 <= k < argc ==> valid_read_string(argv[k]); */
 int
 main(int argc, char **argv)
 {
     const char *link_mtu;
     const char *expect_mtu;
     const char *link_entry = NULL;
+    const char *expect_entry = "COMP.link=mtu,speed";
     unsigned int count;
     int seed_idx;
     int comp_idx;
@@ -99,12 +123,16 @@ main(int argc, char **argv)
 
     count = count_prefixed(argc, argv, "COMP.link=", &link_entry);
     if (count != 1)
-        TEST_FAIL("COMP.link= is passed %u times, expected once", count);
-
-    if (strcmp(link_entry, "COMP.link=mtu,speed") != 0)
     {
-        TEST_FAIL("'%s' is passed, expected 'COMP.link=mtu,speed'",
-                  link_entry);
+        /*@ assert defect: count != 1; */
+        TEST_FAIL("COMP.link= is passed %u times, expected once", count);
+    }
+
+    if (strcmp(link_entry, expect_entry) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(link_entry, expect_entry); */
+        TEST_FAIL("'%s' is passed, expected '%s'",
+                  link_entry, expect_entry);
     }
 
     TEST_STEP("Checking that the list follows te_rand_seed and precedes the fields");
@@ -114,12 +142,14 @@ main(int argc, char **argv)
     field_idx = find_prefixed(argc, argv, "link_");
     if (seed_idx < 0 || field_idx < 0)
     {
+        /*@ assert defect: seed_idx < 0 || field_idx < 0; */
         TEST_FAIL("te_rand_seed= is argv[%d] and the first link_ entry is argv[%d], expected both",
                   seed_idx, field_idx);
     }
 
     if (comp_idx <= seed_idx || comp_idx >= field_idx)
     {
+        /*@ assert defect: !(seed_idx < comp_idx < field_idx); */
         TEST_FAIL("COMP.link= is argv[%d], expected between te_rand_seed= (argv[%d]) and the first link_ entry (argv[%d])",
                   comp_idx, seed_idx, field_idx);
     }
@@ -128,17 +158,30 @@ main(int argc, char **argv)
 
     count = count_prefixed(argc, argv, "COMP.sizes=", NULL);
     if (count != 0)
+    {
+        /*@ assert defect: count != 0; */
         TEST_FAIL("COMP.sizes= is passed %u times, expected none", count);
+    }
+    //@ ghost unsigned int arrays = count;
 
     count = count_prefixed(argc, argv, "COMP.plain=", NULL);
     if (count != 0)
+    {
+        /*@ assert defect: count != 0; */
         TEST_FAIL("COMP.plain= is passed %u times, expected none", count);
+    }
 
     TEST_STEP("Checking that the overriding value is flattened");
 
     if (strcmp(link_mtu, expect_mtu) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(link_mtu, expect_mtu); */
         TEST_FAIL("link_mtu is '%s', expected '%s'", link_mtu, expect_mtu);
+    }
 
+    /*@ assert objective: te_fc_same_str(link_entry, expect_entry) &&
+          0 <= seed_idx < comp_idx < field_idx && arrays == 0 && count == 0 &&
+          te_fc_same_str(link_mtu, expect_mtu); */
     TEST_SUCCESS;
 
 cleanup:
