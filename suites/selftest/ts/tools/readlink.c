@@ -48,7 +48,9 @@ main(int argc, char **argv)
      * name --- not ideal, but sufficient for the present
      * case
      */
+    //@ ghost te_fc_literal(&linkpath[0], 19);
     CHECK_NOT_NULL(mkdtemp(linkpath));
+    /*@ assert link_name: valid_read_string(&linkpath[0]); */
     CHECK_RC(rmdir(linkpath));
 
     TEST_STEP("Detect the maximum length of a filename");
@@ -71,12 +73,17 @@ main(int argc, char **argv)
                                           (int)(max_name -
                                                 sizeof("te_file_XXXXXX") +
                                                 1), 1)));
+    /*@ assert target_made: te_fc_result_text(target_path); */
 
     TEST_STEP("Do symlink");
     CHECK_RC(symlink(target_path, linkpath));
+    /*@ assert target_linked: te_fc_result_text(target_path); */
 
     TEST_STEP("Read the contents of symlink and validate it");
     CHECK_NOT_NULL((link_contents = te_readlink_fmt("%s", linkpath)));
+    /*@ assert target_kept: te_fc_result_text(target_path); */
+    /*@ assert target_set: target_path != \null; */
+    /*@ assert target_readable: \valid_read(target_path); */
     if (strcmp(link_contents, target_path) != 0)
     {
         /*@ assert defect: !te_fc_same_str(link_contents, target_path); */
@@ -88,10 +95,13 @@ main(int argc, char **argv)
     TEST_SUCCESS;
 
 cleanup:
+    /*@ assert target_left: target_path == \null ||
+          te_fc_result_text(target_path); */
     free(link_contents);
     unlink(linkpath);
     if (target_path != NULL)
     {
+        /*@ assert target_name: te_fc_result_text(target_path); */
         unlink(target_path);
         free(target_path);
     }

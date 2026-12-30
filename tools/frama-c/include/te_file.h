@@ -36,7 +36,8 @@ extern te_errno te_file_write_string(const te_string *src, size_t fitlen,
 /*@ requires prefix_not_null: te_fc_str(prefix_format);
     requires suffix == \null || te_fc_str(suffix);
     assigns \nothing;
-    ensures \result == \null || te_fc_result_str(\result); */
+    ensures \result == \null || te_fc_result_str(\result);
+    ensures \result == \null || te_fc_result_text(\result); */
 extern char *te_file_create_unique(const char *prefix_format,
                                    const char *suffix, ...);
 
