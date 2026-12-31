@@ -460,6 +460,15 @@ extern int te_fc_strncmp(const char *s1, const char *s2, size_t n);
 extern char *te_fc_strstr(const char *haystack, const char *needle);
 #define strstr(haystack_, needle_) te_fc_strstr(haystack_, needle_)
 
+/*@ requires te_fc_str(s);
+    assigns \nothing;
+    ensures \result == \null ||
+      (valid_read_string(\result) && *\result == (char)c &&
+       \base_addr(\result) == \base_addr(s) &&
+       0 <= \result - s <= INT_MAX); */
+extern char *te_fc_strrchr(const char *s, int c);
+#define strrchr(s_, c_) te_fc_strrchr(s_, c_)
+
 /*
  * Only for strings from TAPI: a call with NULL changes the string given
  * before, and it is not known which one it was.

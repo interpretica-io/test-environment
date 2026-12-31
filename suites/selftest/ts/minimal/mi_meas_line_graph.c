@@ -50,6 +50,9 @@ main(int argc, char **argv)
     TEST_SUBSTEP("Add less values for the third parameter to check that "
                  "warning is printed in HTML log when graph axes have "
                  "different numbers of values.");
+    /*@ loop invariant 0 <= i <= VALUES_NUM;
+        loop assigns i, errno;
+        loop variant VALUES_NUM - i; */
     for (i = 0; i < VALUES_NUM; i++)
     {
         te_mi_logger_add_meas(logger, NULL, TE_MI_MEAS_TEMP, NULL,

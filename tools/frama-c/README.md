@@ -120,7 +120,8 @@ and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
 `tc_invalidate_all` and `tc_actualize_unregistered` from
-`suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t`.
+`suites/selftest/ts/tapi/cache`. `tc_actualize_sub`, `tc_actualize_root` and
+`tc_actualize_star` from there need `-t`.
 `compound_list` and `compound_override` from `suites/selftest/ts/minimal`,
 `base64`, `netaddr` and `str_compare_versions` from `suites/selftest/ts/tools`
 need `-t`, too. `hexdump`, `readlink` and `scandir` from
@@ -194,6 +195,9 @@ are `process_autorestart` from `suites/selftest/ts/cs`, `default_args`,
 `suites/selftest/ts/tapi/job`, and prologues of `tapi/cache`, `tapi/dns`,
 `tapi/tool`, `tad` and `rpc/server`. `start` and `prefix` from
 `suites/selftest/ts/apps/nginx` only check that commands do not fail.
+
+`mi_meas_line_graph`, `mi_meas_highrange` and `mi_meas_multipliers` from
+`suites/selftest/ts/minimal` are such demos, too; the last one needs `-t`.
 
 Mind that `process_autorestart` passes even if nothing is restarted.
 

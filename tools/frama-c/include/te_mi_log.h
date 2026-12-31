@@ -8,7 +8,14 @@
 #ifndef __TE_FC_MI_LOG_H__
 #define __TE_FC_MI_LOG_H__
 
+/* These are inline functions, get them out of the way */
+#define te_mi_logger_meas_graph_axis_add_name \
+    te_fc_real_te_mi_logger_meas_graph_axis_add_name
+#define te_mi_logger_meas_graph_axis_add_type \
+    te_fc_real_te_mi_logger_meas_graph_axis_add_type
 #include_next "te_mi_log.h"
+#undef te_mi_logger_meas_graph_axis_add_name
+#undef te_mi_logger_meas_graph_axis_add_type
 
 #include "te_framac.h"
 
@@ -107,6 +114,25 @@ extern void te_mi_logger_meas_graph_axis_add(te_mi_logger *logger,
                                              te_mi_graph_axis axis,
                                              te_mi_meas_type meas_type,
                                              const char *meas_name);
+
+/*@ requires not_released: te_fc_mi_live(logger);
+    requires retval == \null || \valid(retval);
+    requires te_fc_str(view_name);
+    requires te_fc_str(meas_name);
+    assigns *retval; */
+extern void
+te_mi_logger_meas_graph_axis_add_name(
+    te_mi_logger *logger, te_errno *retval, te_mi_meas_view_type view_type,
+    const char *view_name, te_mi_graph_axis axis, const char *meas_name);
+
+/*@ requires not_released: te_fc_mi_live(logger);
+    requires retval == \null || \valid(retval);
+    requires te_fc_str(view_name);
+    assigns *retval; */
+extern void
+te_mi_logger_meas_graph_axis_add_type(
+    te_mi_logger *logger, te_errno *retval, te_mi_meas_view_type view_type,
+    const char *view_name, te_mi_graph_axis axis, te_mi_meas_type meas_type);
 
 /*@ requires te_fc_str(tool);
     requires \valid_read(measurements);
