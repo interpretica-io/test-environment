@@ -11,6 +11,7 @@
 #include_next "conf_api.h"
 
 #include "te_framac.h"
+#include "te_sockaddr.h"
 
 /*
  * The state of the Configurator tree. Every call that may change the tree
@@ -89,6 +90,13 @@ extern te_errno cfg_get_uint64(uint64_t *val, const char *oid_fmt, ...);
     assigns *val;
     ensures \result != 0 && val != \null ==> *val == \old(*val); */
 extern te_errno cfg_get_double(double *val, const char *oid_fmt, ...);
+
+/*@ requires fmt_not_null: te_fc_str(oid_fmt);
+    requires \valid(val);
+    assigns *val;
+    ensures \result != 0 ==> *val == \old(*val);
+    ensures \result == 0 ==> te_fc_result_addr(*val); */
+extern te_errno cfg_get_addr(struct sockaddr **val, const char *oid_fmt, ...);
 
 /*@ requires fmt_not_null: te_fc_str(oid_fmt);
     requires val == \null || \valid(val);

@@ -67,4 +67,15 @@ extern int te_sockaddrcmp_no_ports(const struct sockaddr *a1, socklen_t a1len,
     ensures \result == \null || te_fc_result_str(\result); */
 extern const char *te_sockaddr_get_ipstr(const struct sockaddr *addr);
 
+/** What te_sockaddrcmp() returned last */
+extern int te_fc_sockaddrcmp_rc;
+
+/*@ requires \valid_read(a1) && \valid_read(a2);
+    requires a1len <= sizeof(struct sockaddr_storage);
+    requires a2len <= sizeof(struct sockaddr_storage);
+    assigns te_fc_sockaddrcmp_rc;
+    ensures \result == te_fc_sockaddrcmp_rc; */
+extern int te_sockaddrcmp(const struct sockaddr *a1, socklen_t a1len,
+                          const struct sockaddr *a2, socklen_t a2len);
+
 #endif /* !__TE_FC_SOCKADDR_H__ */
