@@ -11,6 +11,7 @@
 #include_next "te_kvpair.h"
 
 #include "te_framac.h"
+#include "te_string.h"
 
 /*
  * What is in the list is not modelled: a value from it may be any string
@@ -49,5 +50,11 @@ extern const char *te_kvpairs_get(const te_kvpair_h *head, const char *key);
     assigns \nothing; */
 extern unsigned int te_kvpairs_count(const te_kvpair_h *head,
                                      const char *key);
+
+/*@ requires initialised: te_fc_string_init(str);
+    requires \valid_read(head);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string(str); */
+extern void te_kvpair_to_uri_query(const te_kvpair_h *head, te_string *str);
 
 #endif /* !__TE_FC_TE_KVPAIR_H__ */

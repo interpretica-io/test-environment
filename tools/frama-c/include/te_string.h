@@ -21,6 +21,7 @@
 #undef te_string_value
 
 #include "te_framac.h"
+#include "te_vector.h"
 
 /**
  * An initialised string with memory of its own. Strings over a buffer of
@@ -206,5 +207,38 @@ extern void te_string_cut(te_string *str, size_t len);
     ensures \old(str->ptr) != \null ==> te_fc_string_set(str) &&
       \valid_read(str->ptr + (0 .. str->len)); */
 extern void te_string_cut_beginning(te_string *str, size_t len);
+
+/*
+ * What is in the string is not promised. Nothing is added for an empty
+ * argument, so there may be no string at all: use te_string_value().
+ */
+/*@ requires initialised: te_fc_string_init(str);
+    requires te_fc_str(arg);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string(str); */
+extern void te_string_append_escape_uri(te_string *str,
+                                        te_string_uri_escape_mode mode,
+                                        const char *arg);
+
+/*@ requires initialised: te_fc_string_init(str);
+    requires \valid_read(strvec);
+    requires strvec->element_size == sizeof(char *);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string(str); */
+extern void te_string_join_uri_path(te_string *str, const te_vec *strvec);
+
+/*@ requires initialised: te_fc_string_init(str);
+    requires scheme == \null || te_fc_str(scheme);
+    requires userinfo == \null || te_fc_str(userinfo);
+    requires host == \null || te_fc_str(host);
+    requires path == \null || te_fc_str(path);
+    requires query == \null || te_fc_str(query);
+    requires frag == \null || te_fc_str(frag);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string(str); */
+extern void te_string_build_uri(te_string *str, const char *scheme,
+                                const char *userinfo, const char *host,
+                                uint16_t port, const char *path,
+                                const char *query, const char *frag);
 
 #endif /* !__TE_FC_STRING_H__ */

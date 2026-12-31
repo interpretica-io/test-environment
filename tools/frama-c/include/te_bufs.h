@@ -54,6 +54,11 @@ extern void *te_make_buf_by_len(size_t len);
 extern void *te_make_spec_buf(size_t min, size_t max, size_t *p_len,
                               const char *spec);
 
+/*@ requires len == 0 || \valid((char *)buf + (0 .. len - 1));
+    requires te_fc_str(spec);
+    assigns ((char *)buf)[0 .. len - 1]; */
+extern te_errno te_fill_spec_buf(void *buf, size_t len, const char *spec);
+
 /** What te_fc_compare_bufs() returned last */
 extern bool te_fc_same_bufs;
 
