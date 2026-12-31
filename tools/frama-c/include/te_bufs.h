@@ -29,6 +29,8 @@
     ensures \result != \null;
     ensures p_len != \null ==> min <= *p_len <= max &&
       \valid((char *)\result + (0 .. *p_len - 1));
+    ensures p_len != \null && max < TE_FC_POOL_SIZE ==>
+      te_fc_result_buf(\result, *p_len);
     ensures \valid((char *)\result + (0 .. min - 1)); */
 extern void *te_make_buf(size_t min, size_t max, size_t *p_len);
 
@@ -51,6 +53,17 @@ extern void *te_make_buf_by_len(size_t len);
       \valid((char *)\result + (0 .. min - 1)); */
 extern void *te_make_spec_buf(size_t min, size_t max, size_t *p_len,
                               const char *spec);
+
+/** What te_fc_compare_bufs() returned last */
+extern bool te_fc_same_bufs;
+
+/* te_compare_bufs() for the test of it: nothing is promised */
+/*@ assigns te_fc_same_bufs;
+    ensures \result == te_fc_same_bufs; */
+extern bool te_fc_compare_bufs(const void *exp_buf, size_t exp_len,
+                               unsigned int n_copies,
+                               const void *actual_buf, size_t actual_len,
+                               unsigned int log_level);
 
 /*@ assigns \nothing;
     ensures \result <==>

@@ -15,7 +15,8 @@
 
 /*@ assigns \nothing;
     ensures \result != \null;
-    ensures \valid((char *)\result + (0 .. size - 1)); */
+    ensures \valid((char *)\result + (0 .. size - 1));
+    ensures size < TE_FC_POOL_SIZE ==> te_fc_result_buf(\result, size); */
 extern void *tapi_malloc(size_t size);
 
 /*

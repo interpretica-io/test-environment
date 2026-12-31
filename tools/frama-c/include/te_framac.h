@@ -91,6 +91,11 @@ extern char te_fc_pool[TE_FC_POOL_SIZE];
 #define te_fc_result_ptr(s_) \
     (\exists integer k_; 0 <= k_ < TE_FC_POOL_SIZE && (s_) == &te_fc_pool[k_])
 
+/** The same about a buffer, all of it is there */
+#define te_fc_result_buf(s_, len_) \
+    (\exists integer k_; 0 <= k_ && k_ + (len_) <= TE_FC_POOL_SIZE && \
+     (char *)(s_) == &te_fc_pool[k_])
+
 /** The same about a string, all of it is there */
 #define te_fc_result_text(s_) \
     (0 <= strlen(s_) && \
