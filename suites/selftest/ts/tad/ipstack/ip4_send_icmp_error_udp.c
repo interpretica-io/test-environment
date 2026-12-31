@@ -122,7 +122,7 @@ main(int argc, char *argv[])
     struct cmsghdr             *cmsg;
 
     int                         received;
-    rpc_msghdr                  rx_msghdr;
+    rpc_msghdr                  rx_msghdr = {};
     struct sock_extended_err   *optptr;
 
     TEST_START;
@@ -151,6 +151,8 @@ main(int argc, char *argv[])
     rx_msghdr.msg_name = &msg_name;
     rx_msghdr.msg_namelen = rx_msghdr.msg_rnamelen = msg_namelen;
     rx_msghdr.msg_flags = 0;
+    /* MSG_ERRQUEUE is expected there, the test checks it */
+    rx_msghdr.msg_flags_mode = RPC_MSG_FLAGS_NO_CHECK;
 
     /* Create UDP socket */
     recv_socket = rpc_socket(pco, RPC_PF_INET,
