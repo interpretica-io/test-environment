@@ -102,7 +102,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `uname`, `num_jobs`, `vlan_egress_qos`, `changed`, `oid` and
 `local_seq_abandon` from `suites/selftest/ts/cs`, `multi_line_indent` from
 `suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset`
-from `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `expand`,
+from `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`, `expand`,
 `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`, `lines`,
 `make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced`, `units` and all
 of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
