@@ -72,14 +72,39 @@
 static const uint16_t tst_eth_type = 0xf0f0;
 static const uint8_t  tst_priority = 1;
 
+/* Create an Ethernet CSAP which accepts frames of any kind */
+/*@ requires te_fc_str(ta) && te_fc_str(if_name);
+    requires \valid_read(remote + (0 .. 5));
+    requires \valid_read(local + (0 .. 5));
+    requires \valid(csap);
+    assigns *csap, te_fc_jump;
+    ensures *csap != CSAP_INVALID_HANDLE; */
 static void
-test_send_eth_frame(const char *ta, csap_handle_t csap,
-                    te_bool3 tagged, te_bool3 llc_snap)
+create_eth_csap(const char *ta, const char *if_name, unsigned int recv_mode,
+                const uint8_t *remote, const uint8_t *local,
+                csap_handle_t *csap)
 {
-    asn_value  *tmpl = NULL;
-    asn_value  *pdu = NULL;
+    asn_value *csap_spec = NULL;
 
-    CHECK_RC(tapi_eth_add_pdu(&tmpl, &pdu, false, NULL, NULL,
+    CHECK_RC(tapi_eth_add_csap_layer(&csap_spec, if_name, recv_mode,
+                                     remote, local, NULL,
+                                     TE_BOOL3_ANY /* tagged/untagged */,
+                                     TE_BOOL3_ANY /* Ethernet2/LLC */));
+    CHECK_RC(tapi_tad_csap_create(ta, 0, "eth", csap_spec, csap));
+
+    asn_free_value(csap_spec);
+}
+
+/* Make a template or a pattern of frames */
+/*@ assigns te_fc_jump;
+    ensures \result != \null; */
+static asn_value *
+make_eth_pdu(bool is_pattern, te_bool3 tagged, te_bool3 llc_snap)
+{
+    asn_value *spec = NULL;
+    asn_value *pdu = NULL;
+
+    CHECK_RC(tapi_eth_add_pdu(&spec, &pdu, is_pattern, NULL, NULL,
                               &tst_eth_type, tagged, llc_snap));
 
     if (tagged == TE_BOOL3_TRUE)
@@ -87,6 +112,18 @@ test_send_eth_frame(const char *ta, csap_handle_t csap,
 
     if (llc_snap == TE_BOOL3_TRUE)
         CHECK_RC(tapi_eth_pdu_llc_snap(pdu));
+
+    return spec;
+}
+
+/*@ requires te_fc_str(ta);
+    requires csap != CSAP_INVALID_HANDLE;
+    assigns te_fc_jump; */
+static void
+test_send_eth_frame(const char *ta, csap_handle_t csap,
+                    te_bool3 tagged, te_bool3 llc_snap)
+{
+    asn_value *tmpl = make_eth_pdu(false, tagged, llc_snap);
 
     CHECK_RC(tapi_tad_trsend_start(ta, 0, csap, tmpl, RCF_MODE_BLOCKING));
 
@@ -100,8 +137,8 @@ main(int argc, char **argv)
     tapi_env_host              *host_recv = NULL;
     const struct if_nameindex  *if_send = NULL;
     const struct if_nameindex  *if_recv = NULL;
-    const void                 *hwaddr_send = NULL;
-    const void                 *hwaddr_recv = NULL;
+    const struct sockaddr      *hwaddr_send = NULL;
+    const struct sockaddr      *hwaddr_recv = NULL;
 
     te_bool3    tagged;
     te_bool3    llc_snap;
@@ -109,11 +146,10 @@ main(int argc, char **argv)
     csap_handle_t   send_csap = CSAP_INVALID_HANDLE;
     csap_handle_t   recv_csap = CSAP_INVALID_HANDLE;
 
-    asn_value  *csap_spec = NULL;
     asn_value  *pattern = NULL;
-    asn_value  *pdu = NULL;
 
     unsigned int    num;
+    unsigned int    exp_num;
 
 
     TEST_START;
@@ -127,33 +163,17 @@ main(int argc, char **argv)
     TEST_GET_BOOL3_PARAM(llc_snap);
 
     /* Create send CSAP */
-    CHECK_RC(tapi_eth_add_csap_layer(&csap_spec, if_send->if_name,
-                                     TAD_ETH_RECV_NO,
-                                     hwaddr_recv, hwaddr_send, NULL,
-                                     TE_BOOL3_ANY /* tagged/untagged */,
-                                     TE_BOOL3_ANY /* Ethernet2/LLC */));
-    CHECK_RC(tapi_tad_csap_create(host_send->ta, 0, "eth", csap_spec,
-                                  &send_csap));
-    asn_free_value(csap_spec); csap_spec = NULL;
+    create_eth_csap(host_send->ta, if_send->if_name, TAD_ETH_RECV_NO,
+                    (const uint8_t *)hwaddr_recv->sa_data,
+                    (const uint8_t *)hwaddr_send->sa_data, &send_csap);
 
     /* Create receive CSAP */
-    CHECK_RC(tapi_eth_add_csap_layer(&csap_spec, if_recv->if_name,
-                                     TAD_ETH_RECV_ALL,
-                                     hwaddr_send, hwaddr_recv, NULL,
-                                     TE_BOOL3_ANY /* tagged/untagged */,
-                                     TE_BOOL3_ANY /* Ethernet2/LLC */));
-    CHECK_RC(tapi_tad_csap_create(host_recv->ta, 0, "eth", csap_spec,
-                                  &recv_csap));
-    asn_free_value(csap_spec); csap_spec = NULL;
+    create_eth_csap(host_recv->ta, if_recv->if_name, TAD_ETH_RECV_ALL,
+                    (const uint8_t *)hwaddr_send->sa_data,
+                    (const uint8_t *)hwaddr_recv->sa_data, &recv_csap);
 
     /* Prepare receive pattern and start receiver */
-    CHECK_RC(tapi_eth_add_pdu(&pattern, &pdu, true, NULL, NULL,
-                              &tst_eth_type, tagged, llc_snap));
-    if (tagged == TE_BOOL3_TRUE)
-        CHECK_RC(tapi_eth_pdu_tag_header(pdu, &tst_priority, NULL));
-    if (llc_snap == TE_BOOL3_TRUE)
-        CHECK_RC(tapi_eth_pdu_llc_snap(pdu));
-
+    pattern = make_eth_pdu(true, tagged, llc_snap);
     CHECK_RC(tapi_tad_trrecv_start(host_recv->ta, 0, recv_csap,
                                    pattern, 1000, 0, RCF_TRRECV_PACKETS));
 
@@ -169,21 +189,28 @@ main(int argc, char **argv)
 
     rc = tapi_tad_trrecv_wait(host_recv->ta, 0, recv_csap, NULL, &num);
     if (TE_RC_GET_ERROR(rc) != TE_ETIMEDOUT)
-        TEST_FAIL("Unexpected status of wait operation: %r", rc);
-
-    if ((int)num != 1 + (tagged == TE_BOOL3_ANY) +
-                    (llc_snap == TE_BOOL3_ANY) +
-                    (tagged == TE_BOOL3_ANY && llc_snap == TE_BOOL3_ANY))
     {
+        /*@ assert defect: te_fc_error(rc) != TE_ETIMEDOUT; */
+        TEST_FAIL("Unexpected status of wait operation: %r", rc);
+    }
+
+    /* Every unspecified property matches two kinds of frames */
+    exp_num = (tagged == TE_BOOL3_ANY ? 2 : 1) *
+              (llc_snap == TE_BOOL3_ANY ? 2 : 1);
+    if (num != exp_num)
+    {
+        /*@ assert defect: num != exp_num; */
         TEST_FAIL("Unexpected number of packets is received");
     }
 
+    /*@ assert objective: te_fc_error(rc) == TE_ETIMEDOUT &&
+          num == (tagged == TE_BOOL3_ANY ? 2 : 1) *
+                 (llc_snap == TE_BOOL3_ANY ? 2 : 1); */
     TEST_SUCCESS;
 
 cleanup:
 
-    asn_free_value(csap_spec); csap_spec = NULL;
-    asn_free_value(pattern); pattern = NULL;
+    asn_free_value(pattern);
 
     if (host_send != NULL)
         CLEANUP_CHECK_RC(tapi_tad_csap_destroy(host_send->ta, 0,
