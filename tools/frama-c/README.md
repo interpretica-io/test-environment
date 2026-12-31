@@ -102,7 +102,8 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `num_jobs`, `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon`,
 `ta_conf_demo`, `loadavg`, `ts_subtree` from `suites/selftest/ts/cs`,
 `multi_line_indent`, `env_by_name`, `loggertest`, `compound_params` from
-`suites/selftest/ts/minimal`, `rpctest` from `suites/selftest/ts/rpc/server`, `test_exact`, `test_new` and `test_subset` from
+`suites/selftest/ts/minimal`, `rpctest` from `suites/selftest/ts/rpc/server`, `memory` from
+`suites/selftest/ts/rpc/memory`, `test_exact`, `test_new` and `test_subset` from
 `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
@@ -120,8 +121,10 @@ and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
 `tc_invalidate_all` and `tc_actualize_unregistered` from
-`suites/selftest/ts/tapi/cache`. `tc_actualize_sub`, `tc_actualize_root` and
-`tc_actualize_star` from there need `-t`.
+`suites/selftest/ts/tapi/cache`. `tc_actualize_sub`, `tc_actualize_root`,
+`tc_actualize_star` and `tc_invalidate` from there need `-t`.
+`tc_actualize_indirect` is proved in two steps: without `-t` all but two goals
+of `register_methods`, and then this function with `-t -f register_methods`.
 `compound_list` and `compound_override` from `suites/selftest/ts/minimal`,
 `base64`, `netaddr` and `str_compare_versions` from `suites/selftest/ts/tools`
 need `-t`, too. `hexdump`, `readlink` and `scandir` from
