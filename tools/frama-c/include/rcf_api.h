@@ -82,4 +82,15 @@ extern int te_fc_ta_total;
 extern te_errno rcf_ta_csap_destroy(const char *ta_name, int session,
                                     csap_handle_t csap_id);
 
+/*@ requires te_fc_str(name) && te_fc_str(type);
+    requires te_fc_str(rcflib) && te_fc_str(confstr);
+    assigns \nothing; */
+extern te_errno rcf_add_ta(const char *name, const char *type,
+                           const char *rcflib, const char *confstr,
+                           unsigned int flags);
+
+/*@ requires te_fc_str(name);
+    assigns \nothing; */
+extern te_errno rcf_del_ta(const char *name);
+
 #endif /* !__TE_FC_RCF_API_H__ */

@@ -37,7 +37,7 @@ main(int argc, char *argv[])
     const char     *key = "/srv/virtual/testvm.id_rsa";
     int             ssh_port;
     int             rcf_port;
-    char           *confstr;
+    char           *confstr = NULL;
     char           *vendor_str;
     char           *device_str;
     char           *instance_str;
@@ -71,8 +71,8 @@ main(int argc, char *argv[])
                                       vendor, device, instance));
     }
 
-    CHECK_RC(rc = cfg_synchronize_fmt(true, "/agent:%s/vm:%s", ta, vm_name));
-    CHECK_RC(rc = cfg_tree_print(NULL, TE_LL_RING, "/agent:%s/vm:%s", ta, vm_name));
+    CHECK_RC(cfg_synchronize_fmt(true, "/agent:%s/vm:%s", ta, vm_name));
+    CHECK_RC(cfg_tree_print(NULL, TE_LL_RING, "/agent:%s/vm:%s", ta, vm_name));
 
     TEST_STEP("Start the virtual machine");
     CHECK_RC(tapi_cfg_vm_start(ta, vm_name));
@@ -93,16 +93,16 @@ main(int argc, char *argv[])
                  RCF_TA_REBOOTABLE | RCF_TA_NO_SYNC_TIME | RCF_TA_NO_HKEY_CHK));
 
     TEST_STEP("Sync the VM test agent configuration tree");
-    CHECK_RC(rc = cfg_synchronize_fmt(true, "/agent:%s", ta_vm));
+    CHECK_RC(cfg_synchronize_fmt(true, "/agent:%s", ta_vm));
 
     TEST_STEP("Log the VM test agent configuration tree");
-    CHECK_RC(rc = cfg_tree_print(NULL, TE_LL_RING, "/agent:%s", ta_vm));
+    CHECK_RC(cfg_tree_print(NULL, TE_LL_RING, "/agent:%s", ta_vm));
 
     TEST_STEP("Stop the VM test agent");
     CHECK_RC(rcf_del_ta(ta_vm));
 
     TEST_STEP("Sync the VM test agent configuration tree after the TA removal");
-    CHECK_RC(rc = cfg_synchronize_fmt(true, "/agent:%s", ta_vm));
+    CHECK_RC(cfg_synchronize_fmt(true, "/agent:%s", ta_vm));
 
     TEST_STEP("Delete the virtual machine");
     CHECK_RC(tapi_cfg_vm_del(ta, vm_name));
@@ -110,6 +110,7 @@ main(int argc, char *argv[])
     TEST_SUCCESS;
 
 cleanup:
+    free(confstr);
     TEST_END;
 }
 

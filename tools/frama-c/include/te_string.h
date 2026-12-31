@@ -263,4 +263,15 @@ extern char *raw2string(const uint8_t *data, size_t size);
 extern te_errno te_string_append_shell_arg_as_is(te_string *str,
                                                  const char *arg);
 
+/* How much is left is what tests check */
+/*@ requires initialised: te_fc_string_init(str);
+    requires te_fc_str(trail);
+    assigns str->ptr, str->len;
+    ensures str->len <= \old(str->len);
+    ensures te_fc_string_init(str);
+    ensures \old(str->ptr) == \null <==> str->ptr == \null;
+    ensures str->ptr != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern void te_string_chop(te_string *str, const char *trail);
+
 #endif /* !__TE_FC_STRING_H__ */

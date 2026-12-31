@@ -10,6 +10,9 @@
 
 #include_next "te_file.h"
 
+#include <stdio.h>
+#include <errno.h>
+
 #include "te_framac.h"
 
 #include "te_string.h"
@@ -150,5 +153,25 @@ extern char *te_basename(const char *pathname);
     ensures \result == \null || te_fc_result_str(\result); */
 extern char *te_file_join_filename(te_string *result, const char *dirname,
                                    const char *path, const char *suffix);
+
+/** How much is left in the file being read: files are finite */
+extern size_t te_fc_file_left;
+
+/* The mock from libc demands a literal it knows */
+/*@ requires te_fc_str(path) && te_fc_str(mode);
+    assigns te_fc_file_left, errno;
+    ensures \result == \null || \valid(\result); */
+extern FILE *te_fc_fopen(const char *path, const char *mode);
+#define fopen(path_, mode_) te_fc_fopen(path_, mode_)
+
+/*@ requires \valid(stream);
+    requires \valid((char *)ptr + (0 .. size * nmemb - 1));
+    requires bytes_only: size == 1;
+    assigns ((char *)ptr)[0 .. size * nmemb - 1], te_fc_file_left, errno;
+    ensures \result <= nmemb;
+    ensures \result <= \old(te_fc_file_left);
+    ensures te_fc_file_left == \old(te_fc_file_left) - \result; */
+extern size_t te_fc_fread(void *ptr, size_t size, size_t nmemb, FILE *stream);
+#define fread(args_...) te_fc_fread(args_)
 
 #endif /* !__TE_FC_TE_FILE_H__ */

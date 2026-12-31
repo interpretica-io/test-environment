@@ -98,7 +98,7 @@ are proved with `-v`:
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `set_restore`, `partial_restore`, `dcbx`, `ets`, `key`, `pfc`, `phy`,
-`process`, `process_group`, `process_output`, `process_ping`, `loop`, `uname`,
+`process`, `process_autorestart`, `process_group`, `process_output`, `process_ping`, `loop`, `uname`,
 `num_jobs`, `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon`,
 `ta_conf_demo`, `loadavg`, `ts_subtree` from `suites/selftest/ts/cs`,
 `multi_line_indent`, `env_by_name`, `loggertest`, `compound_params` from
@@ -108,7 +108,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
 `strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`,
-`trees/kvpair` and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
+`trees/kvpair`, `file_chunked` and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp`, `ip4_send_udp`,
 `ip4_send_tcp` and `ip4_send_recv_tcp_msg` from
 `suites/selftest/ts/tad/ipstack`, all of `suites/selftest/ts/tad/atm`,
@@ -154,6 +154,7 @@ to five, the others take a minute or two.
 | `rcf_api.h` | sessions and list of Test Agents |
 | `tapi_rpc_dirent.h` | directories over RPC |
 | `tapi_file.h`, `tapi_cfg_base.h` | files on Test Agents, their directories |
+| `tapi_cfg_vm.h` | virtual machines, only configuration |
 | `te_file.h` | files of the Engine |
 | `conf_api.h`, `tapi_cfg.h` | getting, setting, adding, deleting and finding instances, backups, users |
 | `tapi_cache.h` | cache, with functions called back |
@@ -189,7 +190,7 @@ find such a promise: a verdict cannot be reached because of it.
 Demos and prologues give no verdicts, so there is no objective to prove. They
 are proved without `-v`: they do not break contracts of the functions they
 call and have no undefined behaviour, but no more is known about them. These
-are `process_autorestart` from `suites/selftest/ts/cs`, `default_args`,
+are `vm` from `suites/selftest/ts/cs`, `default_args`,
 `env`, `artifact`, `helloworld` and `verdict` from `suites/selftest/ts/minimal`,
 `helloworld` from `suites/selftest/ts/expansion`, `steps` from
 `suites/selftest/ts/tools`, `test_inner`, `test_in_new_pkg`,
@@ -201,8 +202,6 @@ are `process_autorestart` from `suites/selftest/ts/cs`, `default_args`,
 
 `mi_meas_line_graph`, `mi_meas_highrange` and `mi_meas_multipliers` from
 `suites/selftest/ts/minimal` are such demos, too; the last one needs `-t`.
-
-Mind that `process_autorestart` passes even if nothing is restarted.
 
 ## Limitations
 

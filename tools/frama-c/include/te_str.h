@@ -115,4 +115,10 @@ extern bool te_str_is_equal_nospace(const char *str1, const char *str2);
     assigns \nothing; */
 extern size_t te_str_common_prefix(const char *str1, const char *str2);
 
+/*@ requires te_fc_str(str);
+    requires \valid(value);
+    assigns *value; */
+extern te_errno te_strtoul(const char *str, int base,
+                           unsigned long int *value);
+
 #endif /* !__TE_FC_TE_STR_H__ */
