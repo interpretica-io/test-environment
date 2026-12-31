@@ -98,25 +98,25 @@ are proved with `-v`:
 
 So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `set_restore`, `partial_restore`, `dcbx`, `ets`, `key`, `pfc`, `phy`,
-`process`, `process_group`, `process_output`, `process_ping`, `loop`,
-`uname`, `num_jobs`, `vlan_egress_qos`, `changed`, `oid` and
-`local_seq_abandon`, `ta_conf_demo` from `suites/selftest/ts/cs`, `multi_line_indent` from
-`suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset`
-from `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`, `expand`,
-`expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`, `kvpair`, `lines`,
-`make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced`, `units`, `uri`, `vector` and all
-of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
-`poll_zero_csaps` and `poll_invalid_only` from
-`suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
-`suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
-`tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
-`tc_invalidate_all` and `tc_actualize_unregistered` from
+`process`, `process_group`, `process_output`, `process_ping`, `loop`, `uname`,
+`num_jobs`, `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon`,
+`ta_conf_demo` from `suites/selftest/ts/cs`, `multi_line_indent` from
+`suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset` from
+`suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`,
+`expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
+`kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
+`strpbrk_balanced`, `units`, `uri`, `vector` and all of `timer` from
+`suites/selftest/ts/tools`, `poll_null_csaps`, `poll_zero_csaps` and
+`poll_invalid_only` from `suites/selftest/ts/tad/common`, and
+`cfg_basic_operations` from `suites/selftest/ts/tapi/job`, and `tc_register`,
+`tc_operation_get`, `tc_operation_add_get`, `tc_operation_del`,
+`tc_operation_find`, `tc_invalidate_all` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t`.
 `compound_list` and `compound_override` from `suites/selftest/ts/minimal`,
-`base64`, `netaddr` and `str_compare_versions` from
-`suites/selftest/ts/tools` need `-t`, too. `hexdump`, `readlink` and
-`scandir` from `suites/selftest/ts/tools` need `-t`, too. Try without it
-first: `lines` is proved in minutes, but not in an hour with `-t`.
+`base64`, `netaddr` and `str_compare_versions` from `suites/selftest/ts/tools`
+need `-t`, too. `hexdump`, `readlink` and `scandir` from
+`suites/selftest/ts/tools` need `-t`, too. Try without it first: `lines` is
+proved in minutes, but not in an hour with `-t`.
 
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
