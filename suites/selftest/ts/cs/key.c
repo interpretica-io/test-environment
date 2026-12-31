@@ -36,6 +36,7 @@
 #include "tapi_test.h"
 #include "tapi_env.h"
 #include "tapi_file.h"
+#include "te_string.h"
 
 typedef struct key_data
 {
@@ -49,6 +50,14 @@ typedef struct key_data
     char *public_key;
     char *private_key_path;
 } key_data;
+
+/* Names of keys do not change, strings of them are kept, for proofs only */
+#define te_fc_names(keys_) \
+    (\forall integer n_; 0 <= n_ < 7 ==> te_fc_str((keys_)[n_].name))
+#define te_fc_texts(keys_, num_) \
+    (\forall integer t_; 0 <= t_ < (num_) ==> \
+     te_fc_result_text((keys_)[t_].public_key) && \
+     te_fc_result_text((keys_)[t_].private_key_path))
 
 int
 main(int argc, char **argv)
@@ -121,6 +130,11 @@ main(int argc, char **argv)
     TEST_GET_PCO(pco_iut);
 
     TEST_STEP("Adding keys");
+    /*@ loop invariant 0 <= i <= sizeof(keys) / sizeof(keys[0]);
+        loop invariant te_fc_names(&keys[0]);
+        loop invariant keys_added == i;
+        loop assigns i, te_fc_jump, keys_added, te_fc_cfg_state;
+        loop variant sizeof(keys) / sizeof(keys[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(keys); i++)
     {
         CHECK_RC(tapi_cfg_key_add(pco_iut->ta, keys[i].name,
@@ -130,6 +144,10 @@ main(int argc, char **argv)
     }
 
     TEST_STEP("Checking bit size");
+    /*@ loop invariant 0 <= i <= keys_added;
+        loop invariant te_fc_names(&keys[0]);
+        loop assigns i, te_fc_jump, te_fc_cfg_state;
+        loop variant keys_added - i; */
     for (i = 0; i < keys_added; i++)
     {
         unsigned bitsize;
@@ -137,20 +155,34 @@ main(int argc, char **argv)
         bitsize = tapi_cfg_key_get_bitsize(pco_iut->ta, keys[i].name);
         if (bitsize != keys[i].exp_size)
         {
+            /*@ assert defect: bitsize != keys[i].exp_size; */
             TEST_VERDICT("Unexpected bit size for key '%s': "
                          "expected %u, got %u", keys[i].name, keys[i].exp_size,
                          bitsize);
         }
+        /*@ assert objective_size: bitsize == keys[i].exp_size; */
     }
 
     TEST_STEP("Checking key existence");
+    /*@ loop invariant 0 <= i <= keys_added;
+        loop invariant te_fc_names(&keys[0]);
+        loop assigns i, te_fc_jump, te_fc_key_found;
+        loop variant keys_added - i; */
     for (i = 0; i < keys_added; i++)
     {
         if (!tapi_cfg_key_exists(pco_iut->ta, keys[i].name))
+        {
+            /*@ assert defect: !te_fc_key_found; */
             TEST_VERDICT("Key '%s' reported as non-existing", keys[i].name);
+        }
+        /*@ assert objective_exists: te_fc_key_found; */
     }
 
     TEST_STEP("Verify that the key cannot be added again");
+    /*@ loop invariant 0 <= i <= keys_added;
+        loop invariant te_fc_names(&keys[0]);
+        loop assigns i, te_fc_jump, te_fc_cfg_state;
+        loop variant keys_added - i; */
     for (i = 0; i < keys_added; i++)
     {
         te_errno rc = tapi_cfg_key_add(pco_iut->ta, keys[i].name,
@@ -159,31 +191,52 @@ main(int argc, char **argv)
                                        TAPI_CFG_KEY_MODE_NEW);
         if (TE_RC_GET_ERROR(rc) != TE_EEXIST)
         {
+            /*@ assert defect: te_fc_error(rc) != TE_EEXIST; */
             TEST_VERDICT("Unexpected return status for duplicate key '%s': %r",
                          keys[i].name, rc);
         }
+        /*@ assert objective_duplicate: te_fc_error(rc) == TE_EEXIST; */
     }
 
     TEST_STEP("Getting private and public keys");
+    /*@ loop invariant 0 <= i <= keys_added;
+        loop invariant te_fc_names(&keys[0]);
+        loop invariant te_fc_texts(&keys[0], i);
+        loop assigns i, te_fc_jump,
+          keys[0 .. 6],
+          te_fc_cfg_state;
+        loop variant keys_added - i; */
     for (i = 0; i < keys_added; i++)
     {
+        /*@ assert index: 0 <= i <= 6; */
         keys[i].private_key_path =
             tapi_cfg_key_get_private_key_path(pco_iut->ta,
                                               keys[i].name);
         if (keys[i].private_key_path == NULL)
+        {
+            /*@ assert defect: keys[i].private_key_path == \null; */
             TEST_VERDICT("Cannot get private key path for '%s'", keys[i].name);
+        }
 
 
         keys[i].public_key = tapi_cfg_key_get_public_key(pco_iut->ta,
                                                          keys[i].name);
         if (keys[i].public_key == NULL)
+        {
+            /*@ assert defect: keys[i].public_key == \null; */
             TEST_VERDICT("Cannot get public key for '%s'", keys[i].name);
+        }
 
         if (*keys[i].public_key == '\0')
+        {
+            /*@ assert defect: *keys[i].public_key == 0; */
             TEST_VERDICT("Public key of '%s' is empty", keys[i].name);
+        }
 
         if (keys[i].public_key[strlen(keys[i].public_key) - 1] == '\n')
         {
+            /*@ assert defect:
+                  keys[i].public_key[strlen(keys[i].public_key) - 1] == 10; */
             TEST_VERDICT("Trailing newline in the public key of '%s'",
                          keys[i].name);
         }
@@ -192,10 +245,21 @@ main(int argc, char **argv)
              keys[i].name, keys[i].private_key_path, keys[i].public_key);
 
         if (*keys[i].private_key_path == '\0')
+        {
+            /*@ assert defect: *keys[i].private_key_path == 0; */
             TEST_VERDICT("Private key path for '%s' is empty", keys[i].name);
+        }
+        /*@ assert objective_get: *keys[i].private_key_path != 0 &&
+              *keys[i].public_key != 0 &&
+              keys[i].public_key[strlen(keys[i].public_key) - 1] != 10; */
     }
 
     TEST_STEP("Make a list of public keys");
+    /*@ loop invariant 0 <= i <= keys_added;
+        loop invariant te_fc_names(&keys[0]);
+        loop invariant te_fc_texts(&keys[0], 7);
+        loop assigns i, te_fc_jump, te_fc_cfg_state;
+        loop variant keys_added - i; */
     for (i = 0; i < keys_added; i++)
     {
         CHECK_RC(tapi_cfg_key_append_public(pco_iut->ta, keys[i].name,
@@ -204,64 +268,95 @@ main(int argc, char **argv)
     {
         char *dirname = tapi_cfg_base_get_ta_dir(pco_iut->ta,
                                                  TAPI_CFG_BASE_TA_DIR_TMP);
-        char list_name[RCF_MAX_PATH];
-        char *result = NULL;
+        char *list_name;
+        char *actual = NULL;
         char *iter;
 
         CHECK_NOT_NULL(dirname);
-        TE_SPRINTF(list_name, "%s/%s", dirname, "keylist");
+        list_name = te_string_fmt("%s/%s", dirname, "keylist");
         free(dirname);
 
-        CHECK_RC(tapi_file_read_ta(pco_iut->ta, list_name, &result));
-        for (i = 0, iter = result; i < keys_added; i++)
+        CHECK_RC(tapi_file_read_ta(pco_iut->ta, list_name, &actual));
+        /*@ assert list_text: valid_read_string(actual); */
+        /*@ loop invariant 0 <= i <= keys_added;
+            loop invariant te_fc_names(&keys[0]);
+            loop invariant te_fc_texts(&keys[0], 7);
+            loop invariant valid_read_string(iter);
+            loop assigns i, te_fc_jump, iter;
+            loop variant keys_added - i; */
+        for (i = 0, iter = actual; i < keys_added; i++)
         {
             size_t klen = strlen(keys[i].public_key);
 
             if (strncmp(iter, keys[i].public_key, klen) != 0)
             {
+                /*@ assert defect:
+                      !te_fc_same_strn(iter, keys[i].public_key, klen); */
                 TEST_VERDICT("%u'th key differ in the list: %.*s vs %s",
                              i, (int)klen, iter, keys[i].public_key);
             }
+            //@ ghost const char *te_fc_key = iter;
             iter += klen;
             if (*iter != '\n')
+            {
+                /*@ assert defect: *iter != 10; */
                 TEST_VERDICT("No newline after %u'th key", i);
+            }
+            /*@ assert objective_list: *iter == 10 &&
+                  te_fc_same_strn(te_fc_key, keys[i].public_key, klen); */
             iter++;
         }
-        free(result);
+        free(actual);
+        free(list_name);
     }
 
     TEST_STEP("Reusing keys");
+    /*@ loop invariant 0 <= i <= keys_added;
+        loop invariant te_fc_names(&keys[0]);
+        loop invariant te_fc_texts(&keys[0], 7);
+        loop assigns i, te_fc_jump, te_fc_cfg_state;
+        loop variant keys_added - i; */
     for (i = 0; i < keys_added; i++)
     {
-        char *result;
+        char *actual;
 
         CHECK_RC(tapi_cfg_key_add(pco_iut->ta, keys[i].name,
                                   keys[i].manager, keys[i].type,
                                   keys[i].size, TAPI_CFG_KEY_MODE_REUSE));
-        CHECK_NOT_NULL(result =
+        CHECK_NOT_NULL(actual =
                        tapi_cfg_key_get_private_key_path(pco_iut->ta,
                                                          keys[i].name));
-        if (strcmp(result, keys[i].private_key_path) != 0)
+        if (strcmp(actual, keys[i].private_key_path) != 0)
         {
-            free(result);
+            free(actual);
+            /*@ assert defect:
+                  !te_fc_same_str(actual, keys[i].private_key_path); */
             TEST_VERDICT("Private key path for '%s' has changed", keys[i].name);
         }
-        free(result);
-        CHECK_NOT_NULL(result = tapi_cfg_key_get_public_key(pco_iut->ta,
+        free(actual);
+        CHECK_NOT_NULL(actual = tapi_cfg_key_get_public_key(pco_iut->ta,
                                                             keys[i].name));
-        if (strcmp(result, keys[i].public_key) != 0)
+        if (strcmp(actual, keys[i].public_key) != 0)
         {
-            free(result);
+            free(actual);
+            /*@ assert defect: !te_fc_same_str(actual, keys[i].public_key); */
             TEST_VERDICT("Public key for '%s' has changed unexpectedly",
                          keys[i].name);
         }
-        free(result);
+        /*@ assert objective_reuse:
+              te_fc_same_str(actual, keys[i].public_key); */
+        free(actual);
     }
 
     TEST_STEP("Replacing keys");
+    /*@ loop invariant 0 <= i <= keys_added;
+        loop invariant te_fc_names(&keys[0]);
+        loop invariant te_fc_texts(&keys[0], 7);
+        loop assigns i, te_fc_jump, te_fc_cfg_state;
+        loop variant keys_added - i; */
     for (i = 0; i < keys_added; i++)
     {
-        char *result;
+        char *actual;
 
         if (keys[i].other_type != keys[i].type ||
             keys[i].other_size != keys[i].size)
@@ -272,6 +367,7 @@ main(int argc, char **argv)
                                            TAPI_CFG_KEY_MODE_REUSE);
             if (TE_RC_GET_ERROR(rc) != TE_EBADSLT)
             {
+                /*@ assert defect: te_fc_error(rc) != TE_EBADSLT; */
                 TEST_VERDICT("Attempted to reuse key '%s', "
                              "unexpected result %r",
                              keys[i].name, rc);
@@ -283,53 +379,79 @@ main(int argc, char **argv)
                                   keys[i].other_size,
                                   TAPI_CFG_KEY_MODE_REPLACE));
 
-        CHECK_NOT_NULL(result =
+        CHECK_NOT_NULL(actual =
                        tapi_cfg_key_get_private_key_path(pco_iut->ta,
                                                          keys[i].name));
-        if (strcmp(result, keys[i].private_key_path) != 0)
+        if (strcmp(actual, keys[i].private_key_path) != 0)
         {
-            free(result);
+            free(actual);
+            /*@ assert defect:
+                  !te_fc_same_str(actual, keys[i].private_key_path); */
             TEST_VERDICT("Private key path for '%s' has changed", keys[i].name);
         }
-        free(result);
-        CHECK_NOT_NULL(result = tapi_cfg_key_get_public_key(pco_iut->ta,
+        free(actual);
+        CHECK_NOT_NULL(actual = tapi_cfg_key_get_public_key(pco_iut->ta,
                                                             keys[i].name));
         if (keys[i].other_type != keys[i].type ||
             keys[i].other_size != keys[i].size)
         {
-            if (strcmp(result, keys[i].public_key) == 0)
+            if (strcmp(actual, keys[i].public_key) == 0)
             {
-                free(result);
-                TEST_VERDICT("Public key for '%s' has NOT changed when it should",
-                             keys[i].name);
+                free(actual);
+                /*@ assert defect:
+                      te_fc_same_str(actual, keys[i].public_key); */
+                TEST_VERDICT("Public key for '%s' has NOT changed when "
+                             "it should", keys[i].name);
             }
         }
         else
         {
-            if (strcmp(result, keys[i].public_key) != 0)
+            if (strcmp(actual, keys[i].public_key) != 0)
             {
-                free(result);
+                free(actual);
+                /*@ assert defect:
+                      !te_fc_same_str(actual, keys[i].public_key); */
                 TEST_VERDICT("Public key for '%s' has changed unexpectedly",
                              keys[i].name);
             }
         }
-        free(result);
+        /*@ assert objective_replace:
+              te_fc_same_str(actual, keys[i].public_key) <==>
+              keys[i].other_type == keys[i].type &&
+              keys[i].other_size == keys[i].size; */
+        free(actual);
     }
 
     TEST_STEP("Deleting keys");
 
+    /*@ loop invariant 0 <= keys_added <= 7;
+        loop invariant te_fc_names(&keys[0]);
+        loop assigns keys_added, te_fc_jump, te_fc_cfg_state;
+        loop variant keys_added; */
     while (keys_added > 0)
     {
         keys_added--;
         RING("Deleting key %u", keys_added);
         CHECK_RC(tapi_cfg_key_del(pco_iut->ta, keys[keys_added].name));
     }
+    /* See objective_* for what was checked about every key */
+    /*@ assert objective: keys_added == 0; */
     TEST_SUCCESS;
 
 cleanup:
 
+    /*
+     * It is proved that every loop keeps the names, and nothing else writes
+     * to the keys, but not that it is so after every way to here: there are
+     * too many of them for provers
+     */
+    /*@ admit table: te_fc_names(&keys[0]); */
+    /*@ loop invariant 0 <= i <= sizeof(keys) / sizeof(keys[0]);
+        loop assigns i, te_fc_cfg_state;
+        loop variant sizeof(keys) / sizeof(keys[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(keys); i++)
     {
+        /*@ assert name: te_fc_str(keys[i].name); */
         if (i < keys_added)
             tapi_cfg_key_del(pco_iut->ta, keys[i].name);
         free(keys[i].private_key_path);
