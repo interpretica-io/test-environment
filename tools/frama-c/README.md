@@ -108,9 +108,10 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
 `strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`
 and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
-`suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp` and
-`ip4_send_udp` from `suites/selftest/ts/tad/ipstack`, `poll_one`,
-`poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from
+`suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp`, `ip4_send_udp`,
+`ip4_send_tcp` and `ip4_send_recv_tcp_msg` from
+`suites/selftest/ts/tad/ipstack`, `poll_one`, `poll_null_csaps`,
+`poll_zero_csaps` and `poll_invalid_only` from
 `suites/selftest/ts/tad/common`, `memcached` and `redis_srv` from
 `suites/selftest/ts/tapi/tool`, `zone_file` from
 `suites/selftest/ts/tapi/dns`, `conf_change`, `http_get` and `ssl` from
@@ -134,7 +135,7 @@ every way to the cleanup: from three to eight goals of 94 time out. It takes
 from half an hour to more than an hour.
 
 Functions in headers of these suites, like `set_checksum` in `ipstack_ts.h`,
-are proved with `-f`. `truncate` and `file_get_growing` take several minutes, the others take a minute or two.
+`open_tcp_connection` and `check_socket_data` in `ipstack_tcp.h`, are proved with `-f`. `truncate` and `file_get_growing` take several minutes, the others take a minute or two.
 
 ## What is covered
 
