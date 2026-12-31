@@ -240,6 +240,7 @@ check() {
 
     args=(-machdep "$WORK/$MACHDEP"
           -kernel-warn-key attrs:unknown=inactive
+          -warn-special-float none
           -kernel-warn-key typing:incompatible-types-call=inactive
           -cpp-frama-c-compliant
           -cpp-command="$FC_DIR/cpp.sh %o %args %i"
