@@ -104,7 +104,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset`
 from `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`, `expand`,
 `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`, `lines`,
-`make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced`, `units`, `uri` and all
+`make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced`, `units`, `uri`, `vector` and all
 of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
 `poll_zero_csaps` and `poll_invalid_only` from
 `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
