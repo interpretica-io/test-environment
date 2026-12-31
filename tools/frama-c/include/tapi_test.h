@@ -244,4 +244,13 @@ extern bool tapi_test_check_expected_result(
                 const tapi_test_expected_result *expected,
                 te_errno rc, const char *output);
 
+/* How many values there are is not promised */
+/*@ requires \valid(vec);
+    requires vec->element_size > 0;
+    assigns vec->data.ptr, vec->data.size, vec->data.len, te_fc_jump; */
+extern void te_fc_get_params_vector(te_vec *vec);
+#undef TEST_GET_PARAMS_VECTOR
+#define TEST_GET_PARAMS_VECTOR(var_name_, accessor_, args_...) \
+    TE_FC_CALL_VOID(te_fc_get_params_vector(&(var_name_)))
+
 #endif /* !__TE_FC_TAPI_TEST_H__ */

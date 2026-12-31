@@ -9,8 +9,12 @@
 #define __TE_FC_RCF_RPC_H__
 
 #define rcf_rpc_server_create te_fc_real_rcf_rpc_server_create
+#define rcf_rpc_server_fork te_fc_real_rcf_rpc_server_fork
+#define rcf_rpc_server_thread_create te_fc_real_rcf_rpc_server_thread_create
 #include_next "rcf_rpc.h"
 #undef rcf_rpc_server_create
+#undef rcf_rpc_server_fork
+#undef rcf_rpc_server_thread_create
 
 #include "te_framac.h"
 
@@ -49,6 +53,56 @@ extern int te_fc_rpcs_owed;
       te_fc_rpcs[\old(te_fc_rpcs_num)].iut_err_jump; */
 extern te_errno rcf_rpc_server_create(const char *ta, const char *name,
                                       rcf_rpc_server **p_handle);
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires te_fc_str(name);
+    requires \valid(p_new);
+    requires te_fc_room(te_fc_rpcs_num);
+    assigns *p_new,
+            te_fc_rpcs_owed,
+            te_fc_rpcs_num,
+            te_fc_rpcs[te_fc_rpcs_num].sid,
+            te_fc_rpcs[te_fc_rpcs_num].err_jump,
+            te_fc_rpcs[te_fc_rpcs_num].iut_err_jump;
+    ensures failed: \result != 0 ==>
+      *p_new == \old(*p_new) &&
+      te_fc_rpcs_num == \old(te_fc_rpcs_num) &&
+      te_fc_rpcs_owed == \old(te_fc_rpcs_owed);
+    ensures created: \result == 0 ==>
+      *p_new == &te_fc_rpcs[\old(te_fc_rpcs_num)] &&
+      te_fc_rpcs_num == \old(te_fc_rpcs_num) + 1 &&
+      te_fc_rpcs_owed == \old(te_fc_rpcs_owed) + 1 &&
+      te_fc_rpcs[\old(te_fc_rpcs_num)].sid == TE_FC_LIVE &&
+      te_fc_rpcs[\old(te_fc_rpcs_num)].err_jump &&
+      te_fc_rpcs[\old(te_fc_rpcs_num)].iut_err_jump; */
+extern te_errno rcf_rpc_server_fork(rcf_rpc_server *rpcs,
+                                    const char *name,
+                                    rcf_rpc_server **p_new);
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires te_fc_str(name);
+    requires \valid(p_new);
+    requires te_fc_room(te_fc_rpcs_num);
+    assigns *p_new,
+            te_fc_rpcs_owed,
+            te_fc_rpcs_num,
+            te_fc_rpcs[te_fc_rpcs_num].sid,
+            te_fc_rpcs[te_fc_rpcs_num].err_jump,
+            te_fc_rpcs[te_fc_rpcs_num].iut_err_jump;
+    ensures failed: \result != 0 ==>
+      *p_new == \old(*p_new) &&
+      te_fc_rpcs_num == \old(te_fc_rpcs_num) &&
+      te_fc_rpcs_owed == \old(te_fc_rpcs_owed);
+    ensures created: \result == 0 ==>
+      *p_new == &te_fc_rpcs[\old(te_fc_rpcs_num)] &&
+      te_fc_rpcs_num == \old(te_fc_rpcs_num) + 1 &&
+      te_fc_rpcs_owed == \old(te_fc_rpcs_owed) + 1 &&
+      te_fc_rpcs[\old(te_fc_rpcs_num)].sid == TE_FC_LIVE &&
+      te_fc_rpcs[\old(te_fc_rpcs_num)].err_jump &&
+      te_fc_rpcs[\old(te_fc_rpcs_num)].iut_err_jump; */
+extern te_errno rcf_rpc_server_thread_create(rcf_rpc_server *rpcs,
+                                             const char *name,
+                                             rcf_rpc_server **p_new);
 
 /*@ requires not_released: rpcs == \null || te_fc_rpcs_live(rpcs);
     assigns rpcs->sid, te_fc_rpcs_owed;

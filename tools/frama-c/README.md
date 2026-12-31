@@ -101,8 +101,8 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `process`, `process_group`, `process_output`, `process_ping`, `loop`, `uname`,
 `num_jobs`, `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon`,
 `ta_conf_demo`, `loadavg`, `ts_subtree` from `suites/selftest/ts/cs`,
-`multi_line_indent`, `env_by_name`, `loggertest` from
-`suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset` from
+`multi_line_indent`, `env_by_name`, `loggertest`, `compound_params` from
+`suites/selftest/ts/minimal`, `rpctest` from `suites/selftest/ts/rpc/server`, `test_exact`, `test_new` and `test_subset` from
 `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
