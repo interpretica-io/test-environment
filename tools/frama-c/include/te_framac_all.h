@@ -49,6 +49,8 @@
 #include "tapi_job_factory_cfg.h"
 #include "tapi_rpc_dirent.h"
 #include "te_file.h"
+#include "te_enum.h"
+#include "te_rpc_signal.h"
 #include "te_intset.h"
 #include "te_units.h"
 #include "tapi_cfg_base.h"
