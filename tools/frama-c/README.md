@@ -103,7 +103,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `local_seq_abandon`, `ta_conf_demo` from `suites/selftest/ts/cs`, `multi_line_indent` from
 `suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset`
 from `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`, `expand`,
-`expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`, `lines`,
+`expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`, `kvpair`, `lines`,
 `make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced`, `units`, `uri`, `vector` and all
 of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
 `poll_zero_csaps` and `poll_invalid_only` from
