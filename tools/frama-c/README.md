@@ -110,7 +110,8 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp`, `ip4_send_udp`,
 `ip4_send_tcp` and `ip4_send_recv_tcp_msg` from
-`suites/selftest/ts/tad/ipstack`, `poll_one`, `poll_null_csaps`,
+`suites/selftest/ts/tad/ipstack`, all of `suites/selftest/ts/tad/atm`,
+`poll_one`, `poll_null_csaps`,
 `poll_zero_csaps` and `poll_invalid_only` from
 `suites/selftest/ts/tad/common`, `memcached` and `redis_srv` from
 `suites/selftest/ts/tapi/tool`, `zone_file` from
@@ -135,7 +136,9 @@ every way to the cleanup: from three to eight goals of 94 time out. It takes
 from half an hour to more than an hour.
 
 Functions in headers of these suites, like `set_checksum` in `ipstack_ts.h`,
-`open_tcp_connection` and `check_socket_data` in `ipstack_tcp.h`, are proved with `-f`. `truncate` and `file_get_growing` take several minutes, the others take a minute or two.
+`open_tcp_connection` and `check_socket_data` in `ipstack_tcp.h`, are proved
+with `-f`. `truncate` and `file_get_growing` take several minutes, ATM tests up
+to five, the others take a minute or two.
 
 ## What is covered
 
@@ -154,6 +157,7 @@ Functions in headers of these suites, like `set_checksum` in `ipstack_ts.h`,
 | `tapi_cache.h` | cache, with functions called back |
 | `tapi_cfg_net.h` | setting up networks in prologues |
 | `tapi_cfg_dcbx.h`, `tapi_cfg_block.h` | DCBX mode, loop devices |
+| `tapi_tad.h`, `tapi_socket.h`, `tapi_atm.h` | CSAPs, with functions called back for packets |
 | `te_sockaddr.h` | addresses: from a string, comparison, printing |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
