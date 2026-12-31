@@ -169,6 +169,22 @@ whatever the function does. Contracts in `te_timer.h` only say what memory is
 changed, so a test of timers has to check every result. `run.sh -s` helps to
 find such a promise: a verdict cannot be reached because of it.
 
+## Tests which check nothing
+
+Demos and prologues give no verdicts, so there is no objective to prove. They
+are proved without `-v`: they do not break contracts of the functions they
+call and have no undefined behaviour, but no more is known about them. These
+are `process_autorestart` from `suites/selftest/ts/cs`, `default_args`,
+`env`, `helloworld` and `verdict` from `suites/selftest/ts/minimal`,
+`helloworld` from `suites/selftest/ts/expansion`, `steps` from
+`suites/selftest/ts/tools`, `test_inner`, `test_in_new_pkg`,
+`test_intersect`, `test_mixed`, `test_override` and `test_superset` from
+`suites/selftest/ts/trc/distributed`, `epilogue` from
+`suites/selftest/ts/tapi/job`, and prologues of `tapi/cache`, `tapi/dns`,
+`tapi/tool`, `tad` and `rpc/server`.
+
+Mind that `process_autorestart` passes even if nothing is restarted.
+
 ## Limitations
 
 - Contents of constant tables and string literals is known only with `-t`, which makes a proof
