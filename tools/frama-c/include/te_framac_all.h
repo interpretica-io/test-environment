@@ -74,6 +74,7 @@
 #include "tapi_dns_zone_file.h"
 #include "asn_usr.h"
 #include "te_rpc_sys_socket.h"
+#include "tapi_rpc.h"
 #include "tapi_tad.h"
 #include "tapi_socket.h"
 #include "tapi_sockaddr.h"

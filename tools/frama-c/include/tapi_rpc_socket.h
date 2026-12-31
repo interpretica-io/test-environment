@@ -85,12 +85,24 @@ extern int rpc_listen(rcf_rpc_server *rpcs, int s, int backlog);
     ensures te_fc_rpcs_strict(rpcs); */
 extern int rpc_accept(rcf_rpc_server *rpcs, int s,
                       struct sockaddr *addr, socklen_t *addrlen);
+/* The same if the address is not necessary */
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires valid_fd: rpcs->iut_err_jump ==> s >= 0;
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures \result >= -1;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result >= 0;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int te_fc_rpc_accept_only(rcf_rpc_server *rpcs, int s);
+
 /* The address is of any family */
 #define rpc_accept(rpcs_, s_, addr_, len_) \
     ({                                                              \
         if ((addr_) != NULL)                                        \
             te_fc_forget(addr_, sizeof(struct sockaddr_storage));   \
-        TE_FC_CALL(rpc_accept(rpcs_, s_, addr_, len_));             \
+        (addr_) == NULL && (len_) == NULL ?                         \
+            TE_FC_CALL(te_fc_rpc_accept_only(rpcs_, s_)) :          \
+            TE_FC_CALL(rpc_accept(rpcs_, s_, addr_, len_));         \
     })
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
