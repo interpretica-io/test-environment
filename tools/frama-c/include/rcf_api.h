@@ -40,4 +40,40 @@ extern te_errno rcf_trpoll(rcf_trpoll_csap *csaps, unsigned int n_csaps,
 extern te_errno rcf_ta_del_file(const char *ta_name, int session,
                                 const char *rfile);
 
+/*@ requires \valid(total);
+    assigns *total;
+    ensures *total >= 0; */
+extern te_errno te_fc_ta_count(int *total);
+
+/*@ assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern const char *te_fc_ta_name(int i);
+
+/** How many agents rcf_foreach_ta() has found */
+extern int te_fc_ta_total;
+
+/*
+ * It calls the function itself, see tapi_cache_find(). The number of agents
+ * for which it is done already is te_fc_calls_.
+ */
+#define rcf_foreach_ta(cb_, cookie_) \
+    ({                                                              \
+        int te_fc_calls_ = 0;                                       \
+        te_errno te_fc_rc_ = te_fc_ta_count(&te_fc_ta_total);       \
+                                                                    \
+        /*@ loop invariant 0 <= te_fc_calls_;                       \
+            loop invariant te_fc_calls_ <= te_fc_ta_total;          \
+            loop invariant TE_FC_CB_INVARIANT;                      \
+            loop assigns te_fc_calls_, te_fc_rc_, TE_FC_CB_ASSIGNS; \
+            loop variant te_fc_ta_total - te_fc_calls_; */          \
+        while (te_fc_rc_ == 0 && te_fc_calls_ < te_fc_ta_total)     \
+        {                                                           \
+            te_fc_rc_ = cb_(te_fc_ta_name(te_fc_calls_), cookie_);  \
+            if (te_fc_rc_ != 0)                                     \
+                break;                                              \
+            te_fc_calls_++;                                         \
+        }                                                           \
+        te_fc_rc_;                                                  \
+    })
+
 #endif /* !__TE_FC_RCF_API_H__ */

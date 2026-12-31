@@ -91,4 +91,11 @@ extern te_errno te_snprintf(char *dst, size_t size, const char *fmt, ...);
     ensures te_fc_result_str(\result); */
 extern char *te_str_concat(const char *first, const char *second);
 
+/* The result is not changed after a failure */
+/*@ requires te_fc_str(str);
+    requires \valid(value);
+    assigns *value;
+    ensures \result != 0 ==> *value == \old(*value); */
+extern te_errno te_strtoumax(const char *str, int base, uintmax_t *value);
+
 #endif /* !__TE_FC_TE_STR_H__ */

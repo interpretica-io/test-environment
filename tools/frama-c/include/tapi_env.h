@@ -76,4 +76,17 @@ extern const struct if_nameindex *tapi_env_get_if(tapi_env *env,
             TEST_STOP;                                              \
     } while (0)
 
+/*@ requires \valid(env);
+    requires te_fc_str(name);
+    assigns \nothing;
+    ensures \result == \null || \valid_read(\result); */
+extern const tapi_env_if *tapi_env_get_env_if(tapi_env *env,
+                                              const char *name);
+
+/*@ requires \valid_read(iface);
+    assigns \nothing;
+    ensures \result == \null || \valid_read(\result); */
+extern const cfg_net_node_t *tapi_env_get_if_net_node(
+                                                const tapi_env_if *iface);
+
 #endif /* !__TE_FC_TAPI_ENV_H__ */

@@ -78,4 +78,20 @@ extern te_errno tapi_cfg_base_if_vlan_egress_qos_del(const char *ta,
                                                      uint16_t vid,
                                                      uint32_t prio);
 
+/*@ requires te_fc_str(agent) && \valid(loadavg);
+    assigns *loadavg; */
+extern te_errno tapi_cfg_base_get_loadavg(const char *agent,
+                                          tapi_cfg_base_loadavg *loadavg);
+
+/*@ requires te_fc_str(agent) && \valid(runnable) && \valid(total);
+    assigns *runnable, *total; */
+extern te_errno tapi_cfg_base_get_proc_number(const char *agent,
+                                              uint64_t *runnable,
+                                              uint64_t *total);
+
+/*@ requires te_fc_str(agent) && \valid(latest_pid);
+    assigns *latest_pid; */
+extern te_errno tapi_cfg_base_get_latest_pid(const char *agent,
+                                             uint64_t *latest_pid);
+
 #endif /* !__TE_FC_TAPI_CFG_BASE_H__ */
