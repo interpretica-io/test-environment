@@ -401,6 +401,9 @@ main(int argc, char **argv)
         const char *value = TE_VEC_GET(char *, &values, i);
         const char *copied_val = NULL;
 
+        if (key == NULL)
+            continue;
+
         te_kvpair_init(&copy);
         te_kvpairs_copy_key(&copy, &kvpairs, key);
         CHECK_NOT_NULL(copied_val = te_kvpairs_get(&copy, key));
@@ -414,7 +417,7 @@ main(int argc, char **argv)
 
         te_kvpairs_copy_key(&copy, &kvpairs, key);
         if (te_kvpairs_count(&copy, key) != 2)
-            ERROR("Some key bindings are lost during copy");
+            TEST_VERDICT("Some key bindings are lost during copy");
 
         te_kvpair_fini(&copy);
     }
@@ -453,6 +456,9 @@ main(int argc, char **argv)
         const char *key = TE_VEC_GET(const char *, &keys, i);
         char *value = TE_VEC_GET(char *, &values, i);
         const char *chk_value;
+
+        if (key == NULL)
+            continue;
 
         te_kvpair_push(&kvpairs, key, "%s", value);
         te_kvpair_update(&kvpairs, key, update_kv, value);
