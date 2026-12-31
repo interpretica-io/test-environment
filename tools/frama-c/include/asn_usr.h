@@ -28,4 +28,19 @@ extern te_errno asn_write_int32(asn_value *container, int32_t value,
 extern te_errno asn_write_string(asn_value *container, const char *value,
                                  const char *labels);
 
+/*@ requires container != \null;
+    requires \valid(value);
+    requires te_fc_str(labels);
+    assigns *value; */
+extern te_errno asn_read_int32(const asn_value *container, int32_t *value,
+                               const char *labels);
+
+/*@ requires container != \null;
+    requires d_len == 0 || \valid_read((char *)data + (0 .. d_len - 1));
+    requires te_fc_str(labels);
+    assigns \nothing; */
+extern te_errno asn_write_value_field(asn_value *container,
+                                      const void *data, size_t d_len,
+                                      const char *labels);
+
 #endif /* !__TE_FC_ASN_USR_H__ */

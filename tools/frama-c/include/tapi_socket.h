@@ -22,4 +22,12 @@ extern te_errno tapi_tcp_server_csap_create(const char *ta_name, int sid,
                                             const struct sockaddr *sa,
                                             csap_handle_t *tcp_csap);
 
+/*@ requires te_fc_str(ta_name);
+    requires created: tcp_csap != CSAP_INVALID_HANDLE;
+    requires \valid(socket);
+    assigns *socket; */
+extern te_errno tapi_tcp_server_recv(const char *ta_name, int sid,
+                                     csap_handle_t tcp_csap,
+                                     unsigned int timeout, int *socket);
+
 #endif /* !__TE_FC_TAPI_SOCKET_H__ */

@@ -14,7 +14,9 @@
 #define te_compare_bufs     te_fc_real_te_compare_bufs
 #define te_make_printable_buf         te_fc_real_te_make_printable_buf
 #define te_make_printable_buf_by_len  te_fc_real_te_make_printable_buf_len
+#define te_fill_buf         te_fc_real_te_fill_buf
 #include_next "te_bufs.h"
+#undef te_fill_buf
 #undef te_make_buf
 #undef te_make_buf_by_len
 #undef te_compare_bufs
@@ -58,6 +60,10 @@ extern void *te_make_spec_buf(size_t min, size_t max, size_t *p_len,
     requires te_fc_str(spec);
     assigns ((char *)buf)[0 .. len - 1]; */
 extern te_errno te_fill_spec_buf(void *buf, size_t len, const char *spec);
+
+/*@ requires len == 0 || \valid((char *)buf + (0 .. len - 1));
+    assigns ((char *)buf)[0 .. len - 1]; */
+extern void te_fill_buf(void *buf, size_t len);
 
 /** What te_fc_compare_bufs() returned last */
 extern bool te_fc_same_bufs;

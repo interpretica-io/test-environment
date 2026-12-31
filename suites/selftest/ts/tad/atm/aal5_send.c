@@ -68,7 +68,185 @@
 #include "tapi_atm.h"
 
 #include "tapi_test.h"
+#include "atm_ts.h"
 
+
+/** Payload type bit of the last cell of a PDU, as it is in the header */
+#define ATM_HDR_LAST_CELL 0x2
+
+/*@ requires te_fc_str(ta) && \valid(csap);
+    assigns *csap, te_fc_jump;
+    ensures *csap != CSAP_INVALID_HANDLE; */
+static void
+create_aal5_csap(const char *ta, ndn_atm_type type, uint16_t vpi,
+                 uint16_t vci, bool congestion, bool clp, uint8_t cpcs_uu,
+                 uint8_t cpi, int sock, csap_handle_t *csap)
+{
+    asn_value *csap_spec = NULL;
+
+    CHECK_RC(tapi_atm_aal5_add_csap_layer(&csap_spec, &cpcs_uu, &cpi));
+    CHECK_RC(tapi_atm_add_csap_layer(&csap_spec, NULL,
+                                     type, &vpi, &vci, &congestion, &clp));
+    CHECK_RC(tapi_tad_socket_add_csap_layer(&csap_spec, sock));
+    CHECK_RC(tapi_tad_csap_create(ta, 0, "aal5.atm.socket", csap_spec,
+                                  csap));
+
+    asn_free_value(csap_spec);
+}
+
+/*@ requires te_fc_str(ta) && csap != CSAP_INVALID_HANDLE;
+    requires len == 0 || \valid_read(payload + (0 .. len - 1));
+    assigns te_fc_jump; */
+static void
+send_aal5_pdu(const char *ta, csap_handle_t csap, uint8_t gfc,
+              const uint8_t *payload, size_t len)
+{
+    asn_value *tmpl = NULL;
+
+    CHECK_RC(tapi_atm_aal5_add_pdu(&tmpl, false, NULL, NULL));
+    CHECK_RC(tapi_atm_add_pdu(&tmpl, false, &gfc, NULL, NULL, NULL, NULL));
+    CHECK_RC(asn_write_value_field(tmpl, payload, len, "payload.#bytes"));
+    CHECK_RC(tapi_tad_trsend_start(ta, 0, csap, tmpl, RCF_MODE_BLOCKING));
+
+    asn_free_value(tmpl);
+}
+
+/* How many cells were as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/*
+ * Check a cell: there is what is left of the payload, zeros after it, and
+ * the trailer in the last cell.
+ */
+/*@ requires \valid_read(cell + (0 .. ATM_CELL_LEN - 1));
+    requires left == 0 || \valid_read(payload + (0 .. left - 1));
+    requires 0 <= te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
+static void
+check_aal5_cell(const uint8_t *cell, const uint8_t *payload, size_t left,
+                size_t total_len, bool last)
+{
+    const uint8_t  zeros[ATM_PAYLOAD_LEN] = { 0, };
+    const uint8_t *data = cell + ATM_HEADER_LEN;
+    size_t         useful = MIN(left, ATM_PAYLOAD_LEN);
+    size_t         padding = ATM_PAYLOAD_LEN - useful;
+    size_t         len;
+
+    if (last)
+    {
+        if (padding < AAL5_TRAILER_LEN)
+        {
+            /*@ assert defect: last && padding < AAL5_TRAILER_LEN; */
+            TEST_FAIL("There is no space for the trailer in the last cell");
+        }
+        padding -= AAL5_TRAILER_LEN;
+    }
+
+    if (useful > 0 && memcmp(payload, data, useful) != 0)
+    {
+        /*@ assert defect: !te_fc_same_bytes(payload, useful, 1, data); */
+        TEST_FAIL("Unexpected payload in received cell.\n"
+                  "Expected:%Tm\nGot:%Tm\n", payload, useful, data, useful);
+    }
+
+    if (memcmp(zeros, data + useful, padding) != 0)
+    {
+        /*@ assert defect:
+              !te_fc_same_bytes(zeros, padding, 1, data + useful); */
+        TEST_FAIL("Unexpected padding%Tm", data + useful, padding);
+    }
+
+    /* Length is in the trailer, before four bytes of CRC */
+    len = ((size_t)cell[ATM_CELL_LEN - 6] << 8) | cell[ATM_CELL_LEN - 5];
+    if (last && len != total_len)
+    {
+        /*@ assert defect: last && len != total_len; */
+        TEST_FAIL("Unexpected length in CPCS-PDU trailer: "
+                  "%zu vs expected %zu", len, total_len);
+    }
+
+    /* TODO: Check CRC-32 */
+
+    /* Check ATM-user-to-ATM-user indication */
+    if (((cell[3] & ATM_HDR_LAST_CELL) != 0) != last)
+    {
+        /*@ assert defect: !((cell[3] & ATM_HDR_LAST_CELL) != 0 <==> last); */
+        TEST_FAIL("Unexpected ATM-user-to-ATM-user indication in the cell");
+    }
+
+    /*@ assert objective_cell:
+          te_fc_same_bytes(payload, useful, 1, data) &&
+          te_fc_same_bytes(zeros, padding, 1, data + useful) &&
+          (last ==> len == total_len) &&
+          ((cell[3] & ATM_HDR_LAST_CELL) != 0 <==> last); */
+    //@ ghost te_fc_checked++;
+}
+
+/* How many times the whole PDU was received, for proofs only */
+//@ ghost int te_fc_pdus;
+
+/* Receive cells of the PDU, check them and that there is nothing more */
+/*@ requires te_fc_rpcs_live(pco) && te_fc_rpcs_strict(pco) && sock >= 0;
+    requires len <= UINT8_MAX;
+    requires len == 0 || \valid_read(payload + (0 .. len - 1));
+    requires te_fc_checked == 0 && te_fc_pdus < INT_MAX;
+    assigns te_fc_checked, te_fc_pdus, te_fc_jump,
+            pco->_errno, pco->err_jump, pco->iut_err_jump;
+    ensures counted: te_fc_pdus == \old(te_fc_pdus) + 1; */
+static void
+check_aal5_cells(rcf_rpc_server *pco, int sock, const uint8_t *payload,
+                 size_t len)
+{
+    uint8_t cell[ATM_CELL_LEN];
+    size_t  cells = (len + AAL5_TRAILER_LEN + ATM_PAYLOAD_LEN - 1) /
+                    ATM_PAYLOAD_LEN;
+    size_t  sent;
+    size_t  i;
+    ssize_t r;
+
+    RING("It is expected to receive %zu bytes in %zu cells", len, cells);
+
+    /*@ loop invariant 0 <= i <= cells;
+        loop invariant te_fc_checked == i;
+        loop invariant te_fc_rpcs_live(pco) && te_fc_rpcs_strict(pco);
+        loop assigns i, r, sent, cell[0 .. ATM_CELL_LEN - 1], te_fc_checked,
+                     te_fc_jump, pco->_errno, pco->err_jump,
+                     pco->iut_err_jump;
+        loop variant cells - i; */
+    for (i = 0; i < cells; i++)
+    {
+        RPC_AWAIT_IUT_ERROR(pco);
+        r = rpc_recv(pco, sock, cell, sizeof(cell), RPC_MSG_DONTWAIT);
+        if (r != (ssize_t)sizeof(cell))
+        {
+            /*@ assert defect: r != ATM_CELL_LEN && i < cells; */
+            TEST_FAIL("Unexpected result of receiving cell %zu: %zd", i, r);
+        }
+        RING("Received cell is %Tm", cell, sizeof(cell));
+
+        sent = MIN(i * ATM_PAYLOAD_LEN, len);
+        check_aal5_cell(cell, payload + sent, len - sent, len,
+                        i == cells - 1);
+    }
+
+    RPC_AWAIT_IUT_ERROR(pco);
+    r = rpc_recv(pco, sock, cell, sizeof(cell), RPC_MSG_DONTWAIT);
+    if (r != -1)
+    {
+        /*@ assert defect: r != -1; */
+        TEST_FAIL("Something is received after the last cell");
+    }
+    if (RPC_ERRNO(pco) != RPC_EAGAIN)
+    {
+        /*@ assert defect: pco->_errno != RPC_EAGAIN; */
+        TEST_FAIL("recv() failed with unexpected errno %r", RPC_ERRNO(pco));
+    }
+
+    /*@ assert objective_pdu: te_fc_checked == cells && r == -1 &&
+          pco->_errno == RPC_EAGAIN; */
+    //@ ghost te_fc_pdus++;
+}
 
 int
 main(int argc, char *argv[])
@@ -91,18 +269,14 @@ main(int argc, char *argv[])
     csap_handle_t           tcp_srv_csap = CSAP_INVALID_HANDLE;
     int                     tst_s = -1;
     int                     iut_s = -1;
-    asn_value              *csap_spec = NULL;
     csap_handle_t           csap = CSAP_INVALID_HANDLE;
-    void                   *payload = NULL;
+    uint8_t                *payload = NULL;
     size_t                  payload_len;
-    asn_value              *tmpl = NULL;
-    uint8_t                 cell[ATM_CELL_LEN];
-    uint8_t                 idle[ATM_CELL_LEN] = { 0, };
-    ssize_t                 r;
-    size_t                  received;
 
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
+    //@ ghost te_fc_pdus = 0;
 
     TEST_GET_HOST(iut_host);
     TEST_GET_PCO(pco_tst);
@@ -118,130 +292,22 @@ main(int argc, char *argv[])
 
     payload = te_make_buf(0, 0xff, &payload_len);
 
-    CHECK_RC(tapi_tcp_server_csap_create(iut_host->ta, 0, iut_addr,
-                                         &tcp_srv_csap));
+    connect_atm_sockets(iut_host->ta, iut_addr, pco_tst, &tcp_srv_csap,
+                        &tst_s, &iut_s);
 
-    tst_s = rpc_socket(pco_tst, rpc_socket_domain_by_addr(iut_addr),
-                       RPC_SOCK_STREAM, RPC_PROTO_DEF);
-    rpc_connect(pco_tst, tst_s, iut_addr);
+    create_aal5_csap(iut_host->ta, type, vpi, vci, congestion, clp, cpcs_uu,
+                     cpi, iut_s, &csap);
 
-    CHECK_RC(tapi_tcp_server_recv(iut_host->ta, 0, tcp_srv_csap,
-                                  1000000, &iut_s));
-
-    CHECK_RC(tapi_tad_csap_destroy(iut_host->ta, 0, tcp_srv_csap));
-    tcp_srv_csap = CSAP_INVALID_HANDLE;
-
-    CHECK_RC(tapi_atm_aal5_add_csap_layer(&csap_spec, &cpcs_uu, &cpi));
-    CHECK_RC(tapi_atm_add_csap_layer(&csap_spec, NULL,
-                                     type, &vpi, &vci, &congestion, &clp));
-    CHECK_RC(tapi_tad_socket_add_csap_layer(&csap_spec, iut_s));
-    CHECK_RC(tapi_tad_csap_create(iut_host->ta, 0, "aal5.atm.socket",
-                                  csap_spec, &csap));
-
-    CHECK_RC(tapi_atm_aal5_add_pdu(&tmpl, false, NULL, NULL));
-    CHECK_RC(tapi_atm_add_pdu(&tmpl, false, &gfc, NULL, NULL, NULL, NULL));
-    CHECK_RC(asn_write_value_field(tmpl, payload, payload_len,
-                                   "payload.#bytes"));
-    CHECK_RC(tapi_tad_trsend_start(iut_host->ta, 0, csap, tmpl,
-                                   RCF_MODE_BLOCKING));
-
-    RING("Sent %u bytes as AAL5 payload, it is expected to receive %u "
-         "cells", payload_len,
-         (payload_len + AAL5_TRAILER_LEN + ATM_PAYLOAD_LEN - 1) /
-             ATM_PAYLOAD_LEN);
+    send_aal5_pdu(iut_host->ta, csap, gfc, payload, payload_len);
     te_sleep(1);
 
-    received = 0;
-    while ((r = rpc_recv(pco_tst, tst_s, cell, sizeof(cell),
-                         RPC_MSG_DONTWAIT)) > 0)
-    {
-        ssize_t useful = MAX(MIN((ssize_t)payload_len - (ssize_t)received,
-                                 ATM_PAYLOAD_LEN), 0);
-        ssize_t rest = ATM_PAYLOAD_LEN - useful;
+    check_aal5_cells(pco_tst, tst_s, payload, payload_len);
 
-        RING("Received cell is %Tm", cell, r);
-
-        if (r != ATM_CELL_LEN)
-            TEST_FAIL("Unexpected number of bytes received");
-
-        if (useful > 0 &&
-            memcmp(cell + ATM_HEADER_LEN, payload + received, useful) != 0)
-        {
-            TEST_FAIL("Unexpected payload in received cell.\n"
-                      "Expected:%Tm\nGot:%Tm\n",
-                      payload + received, useful,
-                      cell + ATM_HEADER_LEN, useful);
-        }
-
-        if (rest > 0)
-        {
-            if (rest < AAL5_TRAILER_LEN)
-            {
-                if (memcmp(idle, cell + ATM_HEADER_LEN + useful,
-                           rest) != 0)
-                {
-                    TEST_FAIL("Unexpected padding%Tm",
-                              cell + ATM_HEADER_LEN + useful, rest);
-                }
-            }
-            else
-            {
-                uint16_t len;
-
-                /* Check padding */
-                if (memcmp(idle, cell + ATM_HEADER_LEN + useful,
-                           rest - AAL5_TRAILER_LEN) != 0)
-                {
-                    TEST_FAIL("Unexpected padding%Tm",
-                              cell + ATM_HEADER_LEN + useful,
-                              rest - AAL5_TRAILER_LEN);
-                }
-
-                /* Check Length field */
-                memcpy(&len, cell + ATM_CELL_LEN - 6, sizeof(len));
-                len = ntohs(len);
-                if (payload_len != len)
-                {
-                    TEST_FAIL("Unexpected length in CPCS-PDU trailer: "
-                              "%u vs expected %u", len, payload_len);
-                }
-
-                /* TODO: Check CRC-32 */
-
-                /* Check ATM-user-to-ATM-user indication */
-                if (~cell[3] & 2)
-                {
-                    TEST_FAIL("Missing ATM-user-to-ATM-user indication "
-                              "in the last ATM cell for CPCS-PDU");
-                }
-            }
-        }
-
-        received += (r - ATM_HEADER_LEN);
-
-        if (received < payload_len + AAL5_TRAILER_LEN)
-        {
-            /* Check ATM-user-to-ATM-user indication */
-            if (cell[3] & 2)
-            {
-                TEST_FAIL("Unexpected ATM-user-to-ATM-user indication "
-                          "in the non-last ATM cell for CPCS-PDU");
-            }
-        }
-
-        RPC_AWAIT_IUT_ERROR(pco_tst);
-    }
-
-    if (received < payload_len + AAL5_TRAILER_LEN)
-    {
-        TEST_FAIL("Not all ATM cells are received");
-    }
-
+    /*@ assert objective: te_fc_pdus == 1; */
     TEST_SUCCESS;
 
 cleanup:
-    asn_free_value(tmpl);
-    asn_free_value(csap_spec);
+    free(payload);
 
     CLEANUP_RPC_CLOSE(pco_tst, tst_s);
 
