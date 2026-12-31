@@ -76,8 +76,8 @@ extern int te_fc_ta_total;
         te_fc_rc_;                                                  \
     })
 
+/* CSAP_INVALID_HANDLE is allowed, nothing is done then */
 /*@ requires te_fc_str(ta_name);
-    requires created: csap_id != CSAP_INVALID_HANDLE;
     assigns \nothing; */
 extern te_errno rcf_ta_csap_destroy(const char *ta_name, int session,
                                     csap_handle_t csap_id);

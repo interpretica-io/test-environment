@@ -5,7 +5,8 @@
  * To be included before a test (gcc -include). An installed TE header
  * includes its neighbours directly and not the mocks, so the mocks have
  * to come first. tapi_test.h is not here: it depends on macros the test
- * defines before including it.
+ * defines before including it. Neither are headers which include it, such as
+ * tapi_ndn.h and tapi_eth.h.
  *
  * Copyright (C) 2026 Interpretica. All rights reserved.
  */
@@ -16,6 +17,7 @@
 #include "te_config.h"
 
 #include "te_framac.h"
+#include "tad_common.h"
 #include "logger_api.h"
 #include "te_log_stack.h"
 #include "te_sleep.h"
@@ -70,6 +72,8 @@
 #include "tapi_memcached.h"
 #include "tapi_redis_srv.h"
 #include "tapi_dns_zone_file.h"
+#include "asn_usr.h"
+#include "te_rpc_sys_socket.h"
 #include "tapi_tad.h"
 #include "tapi_socket.h"
 #include "tapi_sockaddr.h"
