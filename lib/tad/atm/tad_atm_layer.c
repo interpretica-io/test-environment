@@ -39,6 +39,15 @@
 /** ATM-user to ATM-user indication bit in payload type */
 #define TAD_ATM_U2U_IND         (1 << 0)
 
+/** Bit in ATM cell payload type which tells that there was congestion */
+#define TAD_ATM_CONGESTION      (1 << 1)
+
+/** Numbers of fields after VPI and VCI, for NNI. There is GFC before in UNI */
+enum {
+    TAD_ATM_FLD_PAYLOAD_TYPE = 2,
+    TAD_ATM_FLD_CLP,
+};
+
 
 /**
  * ATM layer specific data
@@ -72,7 +81,7 @@ static const tad_bps_pkt_frag tad_atm_uni_bps_hdr[] =
     { "payload-type",   3,  NDN_TAG_ATM_PAYLOAD_TYPE,
                             ASN_TAG_CONST, ASN_TAG_INVALID, 0,
       TAD_DU_I32, true },
-    { "clp",            1,  BPS_FLD_CONST_DEF(NDN_TAG_ATM_CLP, 0),
+    { "clp",            1,  BPS_FLD_SIMPLE(NDN_TAG_ATM_CLP),
       TAD_DU_I32, false },
     { "hec",            8,  NDN_TAG_ATM_HEC,
                             ASN_TAG_CONST, ASN_TAG_INVALID, 0,
@@ -91,13 +100,45 @@ static const tad_bps_pkt_frag tad_atm_nni_bps_hdr[] =
     { "payload-type",   3,  NDN_TAG_ATM_PAYLOAD_TYPE,
                             ASN_TAG_CONST, ASN_TAG_INVALID, 0,
       TAD_DU_I32, true },
-    { "clp",            1,  BPS_FLD_CONST_DEF(NDN_TAG_ATM_CLP, 0),
+    { "clp",            1,  BPS_FLD_SIMPLE(NDN_TAG_ATM_CLP),
       TAD_DU_I32, false },
     { "hec",            8,  NDN_TAG_ATM_HEC,
                             ASN_TAG_CONST, ASN_TAG_INVALID, 0,
       TAD_DU_I32, true },
 };
 
+
+/** Get number of the header field for the type of the header */
+static unsigned int
+tad_atm_field(const tad_atm_proto_data *proto_data, unsigned int field)
+{
+    return field + (proto_data->type == NDN_ATM_UNI ? 1 : 0);
+}
+
+/**
+ * Set defaults of the header fields which depend on CSAP parameters.
+ * If there is nothing about CLP, it is zero on transmit and any on receive.
+ * Default payload type on transmit is zero with the congestion bit.
+ */
+static void
+tad_atm_set_tx_defaults(tad_atm_proto_data *proto_data)
+{
+    tad_data_unit_t *clp =
+        &proto_data->hdr.tx_def[tad_atm_field(proto_data, TAD_ATM_FLD_CLP)];
+    tad_data_unit_t *payload_type =
+        &proto_data->hdr.tx_def[tad_atm_field(proto_data,
+                                              TAD_ATM_FLD_PAYLOAD_TYPE)];
+
+    if (clp->du_type == TAD_DU_UNDEF)
+    {
+        clp->du_type = TAD_DU_I32;
+        clp->val_i32 = 0;
+    }
+
+    if (proto_data->congestion.du_type == TAD_DU_I32 &&
+        proto_data->congestion.val_i32 != 0)
+        payload_type->val_i32 |= TAD_ATM_CONGESTION;
+}
 
 /* See description in tad_atm_impl.h */
 te_errno
@@ -156,6 +197,8 @@ tad_atm_init_cb(csap_p csap, unsigned int layer)
                                layer_nds, &proto_data->hdr);
     if (rc != 0)
         return rc;
+
+    tad_atm_set_tx_defaults(proto_data);
 
     if (tad_bps_pkt_frag_data_bitlen(&proto_data->hdr, NULL) !=
             (ATM_HEADER_LEN << 3))
@@ -455,6 +498,7 @@ tad_atm_match_do_cb(csap_p           csap,
     tad_atm_proto_pdu_data *pkt_data = meta_pkt->layers[layer].opaque;
     te_errno                rc;
     unsigned int            bitoff = 0;
+    unsigned int            pt_field;
 
     UNUSED(ptrn_pdu);
 
@@ -478,6 +522,24 @@ tad_atm_match_do_cb(csap_p           csap,
         F_VERB(CSAP_LOG_FMT "Match PDU vs ATM header failed on bit "
                "offset %u: %r", CSAP_LOG_ARGS(csap), (unsigned)bitoff, rc);
         return rc;
+    }
+
+    /* Payload type in the pattern is more important than CSAP parameters */
+    pt_field = tad_atm_field(proto_data, TAD_ATM_FLD_PAYLOAD_TYPE);
+    if (proto_data->congestion.du_type == TAD_DU_I32 &&
+        ptrn_data->hdr.dus[pt_field].du_type == TAD_DU_UNDEF)
+    {
+        bool congestion;
+
+        assert(pkt_data->hdr.dus[pt_field].du_type == TAD_DU_I32);
+        congestion = (pkt_data->hdr.dus[pt_field].val_i32 &
+                      TAD_ATM_CONGESTION) != 0;
+        if (congestion != (proto_data->congestion.val_i32 != 0))
+        {
+            F_VERB(CSAP_LOG_FMT "Congestion bit does not match",
+                   CSAP_LOG_ARGS(csap));
+            return TE_RC(TE_TAD_CSAP, TE_ETADNOTMATCH);
+        }
     }
 
     rc = tad_pkt_get_frag(sdu, pdu, bitoff >> 3,
