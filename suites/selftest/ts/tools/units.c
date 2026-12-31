@@ -38,23 +38,46 @@ typedef struct expectation {
     double value;
 } expectation;
 
+/* How many values were as expected, for proofs only */
+//@ ghost unsigned int te_fc_checked;
+
+/*@ requires \valid_read(exps + (0 .. num - 1));
+    requires \forall integer e_; 0 <= e_ < num ==>
+      te_fc_str(exps[e_].input) && \is_finite(exps[e_].value);
+    requires \valid_read(units) && \valid_read(units->units);
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted:
+      te_fc_checked == (unsigned int)(\old(te_fc_checked) + num); */
 static void
-check_expectations(const expectation *exps, const te_unit_list *units)
+check_expectations(const expectation *exps, unsigned int num,
+                   const te_unit_list *units)
 {
+    const double max_diff = DBL_EPSILON;
     unsigned i;
 
-    for (i = 0; exps[i].input != NULL; i++)
+    /*@ loop invariant 0 <= i <= num;
+        loop invariant te_fc_checked ==
+          (unsigned int)(\at(te_fc_checked, Pre) + i);
+        loop assigns i, te_fc_checked, te_fc_jump;
+        loop variant num - i; */
+    for (i = 0; i < num; i++)
     {
         double actual;
+        double diff;
 
         CHECK_RC(te_unit_list_value_from_string(exps[i].input,
                                                 units,
                                                 &actual));
-        if (fabs(actual - exps[i].value) > DBL_EPSILON)
+        diff = fabs(actual - exps[i].value);
+        /* Not "diff > max_diff": it is false if the value is not a number */
+        if (!(diff <= max_diff))
         {
+            /*@ assert defect: !\le_double(diff, max_diff); */
             TEST_VERDICT("Conversion mismatch for '%s': expected %g, got %g",
                          exps[i].input, exps[i].value, actual);
         }
+        /*@ assert objective_value: \le_double(diff, max_diff); */
+        //@ ghost te_fc_checked++;
     }
 }
 
@@ -74,7 +97,6 @@ main(int argc, char **argv)
         {"15mm", 15e-3},
         {"20m", 20.0},
         {"30km", 30000.0},
-        {NULL, 0.0}
     };
 
     const te_unit_list times = {
@@ -94,7 +116,6 @@ main(int argc, char **argv)
         {"30m", 1800},
         {"40h", 144000.0},
         {"50d", 4320000.0},
-        {NULL, 0.0}
     };
     te_errno bad_rc;
     double tmp;
@@ -102,10 +123,13 @@ main(int argc, char **argv)
     TEST_START;
 
     TEST_STEP("Checking uniform scaling");
-    check_expectations(length_expectations, &lengths);
+    //@ ghost te_fc_checked = 0;
+    check_expectations(length_expectations, TE_ARRAY_LEN(length_expectations),
+                       &lengths);
 
     TEST_STEP("Checking non-uniform scaling");
-    check_expectations(time_expectations, &times);
+    check_expectations(time_expectations, TE_ARRAY_LEN(time_expectations),
+                       &times);
 
     TEST_STEP("Mixing uniform and non-uniform scales is disallowed");
     bad_rc = te_unit_list_value_from_string("1m",
@@ -122,8 +146,13 @@ main(int argc, char **argv)
                                                 }
                                             }, &tmp);
     if (TE_RC_GET_ERROR(bad_rc) != TE_EINVAL)
+    {
+        /*@ assert defect: te_fc_error(bad_rc) != TE_EINVAL; */
         TEST_VERDICT("Unexpected error: %r", bad_rc);
+    }
 
+    /*@ assert objective: te_fc_checked == 11 &&
+          te_fc_error(bad_rc) == TE_EINVAL; */
     TEST_SUCCESS;
 
 cleanup:

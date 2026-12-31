@@ -104,8 +104,8 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset`
 from `suites/selftest/ts/trc/distributed`, `alloc`, `expand`,
 `expand_filters`, `expand_list`, `extract_glob`, `file`, `lines`,
-`make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced` and all of
-`timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
+`make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced`, `units` and all
+of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
 `poll_zero_csaps` and `poll_invalid_only` from
 `suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
@@ -188,6 +188,10 @@ find such a promise: a verdict cannot be reached because of it.
   `//@ ghost te_fc_literal(name, length);` before it is used: it is proved in
   the self-test and not trusted. Ask for `te_fc_str()` rather than for
   `valid_read_string()` where the length does not matter.
+- Values which are not numbers are not errors, as in C. A comparison with one
+  is false, so a test has to check `!(diff <= max)` and not `diff > max`, see
+  `units`. WP does not know hexadecimal constants of `float.h` in
+  annotations: put them into a variable.
 - `TE_RC_GET_ERROR()` is signed here and unsigned in TE. Do not change types in
   a test because of it, cast in the annotation, see `resolvepath`.
 - A local array like `char s[] = "..."` makes WP forget other strings. Use a
