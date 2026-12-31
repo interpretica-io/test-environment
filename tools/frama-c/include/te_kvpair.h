@@ -129,4 +129,39 @@ extern bool te_kvpairs_is_submap(const te_kvpair_h *submap,
     ensures \result >= 0; */
 extern te_errno te_kvpair_to_str(const te_kvpair_h *head, te_string *str);
 
+/* How many pairs there are, or a failure */
+/*@ requires \valid_read(head);
+    requires key == \null || te_fc_str(key);
+    requires \valid(total);
+    assigns *total;
+    ensures 0 <= *total < INT_MAX; */
+extern te_errno te_fc_kvpairs_total(const te_kvpair_h *head, const char *key,
+                                    int *total);
+
+/*@ assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern const char *te_fc_kv_str(void);
+
+/* The function is called here for every pair, see tapi_cache_find() */
+#define te_kvpairs_foreach(head_, cb_func_, key_, user_) \
+    ({                                                              \
+        int te_fc_total_;                                           \
+        int te_fc_calls_ = 0;                                       \
+        te_errno te_fc_rc_ =                                        \
+            te_fc_kvpairs_total(head_, key_, &te_fc_total_);        \
+                                                                    \
+        /*@ loop invariant 0 <= te_fc_calls_;                       \
+            loop invariant te_fc_calls_ <= te_fc_total_;            \
+            loop invariant TE_FC_CB_INVARIANT;                      \
+            loop assigns te_fc_calls_, te_fc_rc_, TE_FC_CB_ASSIGNS; \
+            loop variant te_fc_total_ - te_fc_calls_; */            \
+        while (te_fc_rc_ == 0 && te_fc_calls_ < te_fc_total_)       \
+        {                                                           \
+            te_fc_rc_ = cb_func_(te_fc_kv_str(), te_fc_kv_str(),    \
+                                 user_);                            \
+            te_fc_calls_++;                                         \
+        }                                                           \
+        te_fc_rc_ == TE_EOK ? 0 : te_fc_rc_;                        \
+    })
+
 #endif /* !__TE_FC_TE_KVPAIR_H__ */

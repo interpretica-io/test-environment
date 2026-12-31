@@ -108,7 +108,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
 `strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`
-and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
+`trees/kvpair` and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp`, `ip4_send_udp`,
 `ip4_send_tcp` and `ip4_send_recv_tcp_msg` from
 `suites/selftest/ts/tad/ipstack`, all of `suites/selftest/ts/tad/atm`,
@@ -126,7 +126,7 @@ and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `tc_actualize_indirect` is proved in two steps: without `-t` all but two goals
 of `register_methods`, and then this function with `-t -f register_methods`.
 `compound_list` and `compound_override` from `suites/selftest/ts/minimal`,
-`base64`, `netaddr` and `str_compare_versions` from `suites/selftest/ts/tools`
+`base64`, `netaddr`, `string` and `str_compare_versions` from `suites/selftest/ts/tools`
 need `-t`, too. `hexdump`, `readlink` and `scandir` from
 `suites/selftest/ts/tools` need `-t`, too. Try without it first: `lines` is
 proved in minutes, but not in an hour with `-t`.
@@ -165,6 +165,7 @@ to five, the others take a minute or two.
 | `te_sockaddr.h` | addresses: from a string, comparison, printing |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
+| `te_tree.h` | trees, with functions called back for nodes |
 | `te_expand.h` | parameters in strings, from key-value pairs |
 | `te_timer.h` | timers |
 | `te_sleep.h`, `logger_api.h`, `te_log_stack.h` | delays and logs |

@@ -241,4 +241,18 @@ extern void te_string_build_uri(te_string *str, const char *scheme,
                                 uint16_t port, const char *path,
                                 const char *query, const char *frag);
 
+/*@ requires initialised: te_fc_string_init(str);
+    requires te_fc_str(src);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_init(str);
+    ensures padlen > 0 || \old(str->ptr) != \null ==>
+      te_fc_string_set(str); */
+extern void te_string_add_centered(te_string *str, const char *src,
+                                   size_t padlen, char padchar);
+
+/*@ requires size == 0 || \valid_read(data + (0 .. size - 1));
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *raw2string(const uint8_t *data, size_t size);
+
 #endif /* !__TE_FC_STRING_H__ */

@@ -109,4 +109,10 @@ extern te_errno te_strtoumax(const char *str, int base, uintmax_t *value);
     ensures \result <==> te_fc_same_nospace(str1, str2); */
 extern bool te_str_is_equal_nospace(const char *str1, const char *str2);
 
+/* How long the prefix is, is not promised: there is a test of it */
+/*@ requires str1 == \null || te_fc_str(str1);
+    requires str2 == \null || te_fc_str(str2);
+    assigns \nothing; */
+extern size_t te_str_common_prefix(const char *str1, const char *str2);
+
 #endif /* !__TE_FC_TE_STR_H__ */
