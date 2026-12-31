@@ -102,7 +102,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `uname`, `num_jobs`, `vlan_egress_qos`, `changed`, `oid` and
 `local_seq_abandon` from `suites/selftest/ts/cs`, `multi_line_indent` from
 `suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset`
-from `suites/selftest/ts/trc/distributed`, `alloc`, `expand`,
+from `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `expand`,
 `expand_filters`, `expand_list`, `extract_glob`, `file`, `lines`,
 `make_bufs`, `resolvepath`, `string_replace`, `strpbrk_balanced`, `units` and all
 of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
@@ -182,7 +182,8 @@ find such a promise: a verdict cannot be reached because of it.
   strings, see `make_bufs` and `tc_invalidate_all`, or with `admit literal`
   that a literal is one if `-t` takes hours, see `process_output`. In `key`
   the table is not constant: every loop is proved to keep its names, but that
-  they are kept at `cleanup` is admitted. There is no other use of `admit`
+  they are kept at `cleanup` is admitted. In `compare_bufs` it is admitted
+  that two buffers in the heap do not overlap. There is no other use of `admit`
   besides parameters.
 - In a large test provers do not see that a literal is a string. Call
   `//@ ghost te_fc_literal(name, length);` before it is used: it is proved in
@@ -192,6 +193,9 @@ find such a promise: a verdict cannot be reached because of it.
   is false, so a test has to check `!(diff <= max)` and not `diff > max`, see
   `units`. WP does not know hexadecimal constants of `float.h` in
   annotations: put them into a variable.
+- A test of a function has to use a mock of it that promises nothing, see how
+  `compare_bufs` replaces `te_compare_bufs()`. It is proved there, too, that
+  what is expected is right: buffers which should differ really do.
 - `TE_RC_GET_ERROR()` is signed here and unsigned in TE. Do not change types in
   a test because of it, cast in the annotation, see `resolvepath`.
 - A local array like `char s[] = "..."` makes WP forget other strings. Use a
