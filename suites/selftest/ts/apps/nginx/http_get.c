@@ -34,6 +34,7 @@ main(int argc, char **argv)
 {
     rcf_rpc_server     *iut_rpcs = NULL;
     tarpc_pid_t         pid;
+    tarpc_pid_t         waited;
     rpc_wait_status     status;
 
     TEST_START;
@@ -61,16 +62,28 @@ main(int argc, char **argv)
     pid = rpc_te_shell_cmd(iut_rpcs, HTTP_GET_CMD, -1, NULL, NULL, NULL);
 
     RPC_AWAIT_IUT_ERROR(iut_rpcs);
-    if (rpc_waitpid(iut_rpcs, pid, &status, 0) != pid)
+    waited = rpc_waitpid(iut_rpcs, pid, &status, 0);
+    if (waited != pid)
+    {
+        /*@ assert defect: waited != pid; */
         TEST_FAIL("Failed to execute '%s' command on agent '%s'",
                   HTTP_GET_CMD, iut_rpcs->ta);
-    else if (status.value != 0)
+    }
+    if (status.flag != RPC_WAIT_STATUS_EXITED || status.value != 0)
+    {
+        /*@ assert defect: status.flag != RPC_WAIT_STATUS_EXITED ||
+                          status.value != 0; */
         TEST_FAIL("Command '%s' failed on agent '%s'",
                   HTTP_GET_CMD, iut_rpcs->ta);
+    }
+    /*@ assert objective_cmd: waited == pid &&
+          status.flag == RPC_WAIT_STATUS_EXITED && status.value == 0; */
 
     TEST_STEP("Stop nginx");
     CHECK_RC(tapi_cfg_nginx_disable(iut_rpcs->ta, NGINX_NAME));
 
+    /*@ assert objective: waited == pid &&
+          status.flag == RPC_WAIT_STATUS_EXITED && status.value == 0; */
     TEST_SUCCESS;
 
 cleanup:

@@ -45,6 +45,7 @@ main(int argc, char **argv)
 {
     rcf_rpc_server     *iut_rpcs = NULL;
     tarpc_pid_t         pid;
+    tarpc_pid_t         waited;
     rpc_wait_status     status;
 
     TEST_START;
@@ -56,12 +57,22 @@ main(int argc, char **argv)
     pid = rpc_te_shell_cmd(iut_rpcs, "%s", -1, NULL, NULL, NULL, OPENSSL_CMD);
 
     RPC_AWAIT_IUT_ERROR(iut_rpcs);
-    if (rpc_waitpid(iut_rpcs, pid, &status, 0) != pid)
+    waited = rpc_waitpid(iut_rpcs, pid, &status, 0);
+    if (waited != pid)
+    {
+        /*@ assert defect: waited != pid; */
         TEST_FAIL("Failed to execute '%s' command on agent '%s'",
                   OPENSSL_CMD, iut_rpcs->ta);
-    else if (status.value != 0)
+    }
+    if (status.flag != RPC_WAIT_STATUS_EXITED || status.value != 0)
+    {
+        /*@ assert defect: status.flag != RPC_WAIT_STATUS_EXITED ||
+                          status.value != 0; */
         TEST_FAIL("Command '%s' failed on agent '%s'",
                   OPENSSL_CMD, iut_rpcs->ta);
+    }
+    /*@ assert objective_cmd_1: waited == pid &&
+          status.flag == RPC_WAIT_STATUS_EXITED && status.value == 0; */
 
     TEST_STEP("Add nginx instance");
     CHECK_RC(tapi_cfg_nginx_add(iut_rpcs->ta, NGINX_NAME));
@@ -99,21 +110,36 @@ main(int argc, char **argv)
     pid = rpc_te_shell_cmd(iut_rpcs, HTTPS_GET_CMD, -1, NULL, NULL, NULL);
 
     RPC_AWAIT_IUT_ERROR(iut_rpcs);
-    if (rpc_waitpid(iut_rpcs, pid, &status, 0) != pid)
+    waited = rpc_waitpid(iut_rpcs, pid, &status, 0);
+    if (waited != pid)
+    {
+        /*@ assert defect: waited != pid; */
         TEST_FAIL("Failed to execute '%s' command on agent '%s'",
                   HTTPS_GET_CMD, iut_rpcs->ta);
-    else if (status.value != 0)
+    }
+    if (status.flag != RPC_WAIT_STATUS_EXITED || status.value != 0)
+    {
+        /*@ assert defect: status.flag != RPC_WAIT_STATUS_EXITED ||
+                          status.value != 0; */
         TEST_FAIL("Command '%s' failed on agent '%s'",
                   HTTPS_GET_CMD, iut_rpcs->ta);
+    }
+    /*@ assert objective_cmd_2: waited == pid &&
+          status.flag == RPC_WAIT_STATUS_EXITED && status.value == 0; */
 
     TEST_STEP("Stop nginx");
     CHECK_RC(tapi_cfg_nginx_disable(iut_rpcs->ta, NGINX_NAME));
 
+    /*@ assert objective: waited == pid &&
+          status.flag == RPC_WAIT_STATUS_EXITED && status.value == 0; */
     TEST_SUCCESS;
 
 cleanup:
-    tapi_file_ta_unlink_fmt(iut_rpcs->ta, "%s", CERT_PATH);
-    tapi_file_ta_unlink_fmt(iut_rpcs->ta, "%s", KEY_PATH);
+    if (iut_rpcs != NULL)
+    {
+        tapi_file_ta_unlink_fmt(iut_rpcs->ta, "%s", CERT_PATH);
+        tapi_file_ta_unlink_fmt(iut_rpcs->ta, "%s", KEY_PATH);
+    }
     TEST_END;
 }
 

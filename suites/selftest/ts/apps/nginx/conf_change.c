@@ -77,7 +77,10 @@ main(int argc, char **argv)
     TEST_STEP("Check that number of worker processes has changed");
     CHECK_RC(tapi_cfg_nginx_wrk_ps_num_get(iut_rpcs->ta, NGINX_NAME, &ps_num));
     if (ps_num != NGINX_WRK_PS_NUM_2)
+    {
+        /*@ assert defect: ps_num != NGINX_WRK_PS_NUM_2; */
         TEST_FAIL("Number of worker processes is not changed");
+    }
 
     TEST_STEP("Get nginx config after parameter change");
     CHECK_RC(tapi_file_read_ta(iut_rpcs->ta, config_path, &config_output2));
@@ -85,15 +88,21 @@ main(int argc, char **argv)
 
     TEST_STEP("Compare old and new configs");
     if (strcmp(config_output1, config_output2) == 0)
+    {
+        /*@ assert defect: te_fc_same_str(config_output1, config_output2); */
         TEST_FAIL("Config is not changed");
+    }
 
     TEST_STEP("Stop nginx");
     CHECK_RC(tapi_cfg_nginx_disable(iut_rpcs->ta, NGINX_NAME));
 
+    /*@ assert objective: ps_num == NGINX_WRK_PS_NUM_2 &&
+          !te_fc_same_str(config_output1, config_output2); */
     TEST_SUCCESS;
 
 cleanup:
-    tapi_cfg_nginx_del(iut_rpcs->ta, NGINX_NAME);
+    if (iut_rpcs != NULL)
+        CLEANUP_CHECK_RC(tapi_cfg_nginx_del(iut_rpcs->ta, NGINX_NAME));
     free(config_path);
     free(config_output1);
     free(config_output2);
