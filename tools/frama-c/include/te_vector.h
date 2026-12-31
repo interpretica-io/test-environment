@@ -36,15 +36,17 @@
 #include "te_framac.h"
 
 /*
- * A destructor of elements may change something. If so, define
- * TE_FC_VEC_ASSIGNS before the first header is included: a proof is wrong
- * otherwise.
+ * A destructor of elements may change something. If it does, the test is to
+ * say how to call it:
+ *
+ * #undef TE_FC_VEC_DESTROY
+ * #define TE_FC_VEC_DESTROY() count_destroy(NULL)
+ *
+ * How many times it is called is not known, so its contract must only say
+ * what it assigns. Nothing warns if it is forgotten, but a proof is wrong
+ * then.
  */
-#ifdef TE_FC_VEC_ASSIGNS
-#define TE_FC_VEC_MORE_ , TE_FC_VEC_ASSIGNS
-#else
-#define TE_FC_VEC_MORE_
-#endif
+#define TE_FC_VEC_DESTROY() ((void)0)
 
 /*@ requires \valid_read(vec);
     requires vec->data.len == 0 || vec->element_size > 0;
@@ -88,18 +90,22 @@ extern te_errno te_vec_append_array_safe(te_vec *vec, const void *elements,
 extern te_errno te_vec_append_str_fmt(te_vec *vec, const char *fmt, ...);
 
 /*@ requires \valid(vec);
-    assigns vec->data.ptr, vec->data.size, vec->data.len TE_FC_VEC_MORE_;
+    assigns vec->data.ptr, vec->data.size, vec->data.len;
     ensures vec->data.len == 0; */
 extern void te_vec_reset(te_vec *vec);
+#define te_vec_reset(vec_) \
+    (TE_FC_VEC_DESTROY(), te_vec_reset(vec_))
 
 /*@ requires \valid(vec);
-    assigns vec->data.ptr, vec->data.size, vec->data.len TE_FC_VEC_MORE_;
+    assigns vec->data.ptr, vec->data.size, vec->data.len;
     ensures vec->data.len == 0; */
 extern void te_vec_free(te_vec *vec);
+#define te_vec_free(vec_) \
+    (TE_FC_VEC_DESTROY(), te_vec_free(vec_))
 
 /*@ requires \valid(vec);
     requires pointers: vec->element_size == sizeof(void *);
-    assigns vec->data.ptr, vec->data.size, vec->data.len TE_FC_VEC_MORE_;
+    assigns vec->data.ptr, vec->data.size, vec->data.len;
     ensures vec->data.len == 0; */
 extern void te_vec_deep_free(te_vec *vec);
 
@@ -171,7 +177,7 @@ extern te_errno te_fc_vec_append_zeroes(te_vec *vec, const void *elements,
 /*@ requires \valid(vec);
     requires \valid_read(new_val);
     requires same_type: vec->element_size == sizeof(*new_val);
-    assigns vec->data.ptr, vec->data.size, vec->data.len TE_FC_VEC_MORE_;
+    assigns vec->data.ptr, vec->data.size, vec->data.len;
     ensures vec->data.len % vec->element_size == 0; */
 extern void *te_fc_vec_replace_int(te_vec *vec, size_t index,
                                    const int *new_val);
@@ -186,7 +192,7 @@ extern void te_fc_vec_transfer_int(te_vec *vec, size_t index, int *dest);
 /*@ requires \valid(vec);
     requires \valid_read(new_val);
     requires same_type: vec->element_size == sizeof(*new_val);
-    assigns vec->data.ptr, vec->data.size, vec->data.len TE_FC_VEC_MORE_;
+    assigns vec->data.ptr, vec->data.size, vec->data.len;
     ensures vec->data.len % vec->element_size == 0; */
 extern void *te_fc_vec_replace_ptr(te_vec *vec, size_t index,
                                    void **new_val);
@@ -201,20 +207,22 @@ extern void te_fc_vec_transfer_ptr(te_vec *vec, size_t index, void **dest);
 /*@ requires \valid(vec);
     requires null: dest == \null;
     requires in_range: (index + 1) * vec->element_size <= vec->data.len;
-    assigns vec->data.ptr TE_FC_VEC_MORE_; */
+    assigns \nothing; */
 extern void te_fc_vec_transfer_drop(te_vec *vec, size_t index, void *dest);
 
 #define te_vec_replace(vec_, index_, new_val_) \
-    _Generic((new_val_),                                                \
+    (TE_FC_VEC_DESTROY(),                                               \
+     _Generic((new_val_),                                               \
              int *: te_fc_vec_replace_int,                              \
              const int *: te_fc_vec_replace_int,                        \
-             void **: te_fc_vec_replace_ptr)(vec_, index_, new_val_)
+             void **: te_fc_vec_replace_ptr)(vec_, index_, new_val_))
 
 #define te_vec_transfer(vec_, index_, dest_) \
-    _Generic((dest_),                                                   \
+    (TE_FC_VEC_DESTROY(),                                               \
+     _Generic((dest_),                                                  \
              int *: te_fc_vec_transfer_int,                             \
              void **: te_fc_vec_transfer_ptr,                           \
-             default: te_fc_vec_transfer_drop)(vec_, index_, dest_)
+             default: te_fc_vec_transfer_drop)(vec_, index_, dest_))
 
 /*@ requires \valid(vec);
     requires \valid(dest);
@@ -226,19 +234,22 @@ extern size_t te_fc_vec_move(te_vec *vec, size_t start_index, size_t count,
 
 /*@ requires \valid(vec);
     requires null: dest == \null;
-    assigns vec->data.ptr TE_FC_VEC_MORE_; */
+    assigns \nothing; */
 extern size_t te_fc_vec_move_drop(te_vec *vec, size_t start_index,
                                   size_t count, void *dest);
 
 #define te_vec_transfer_append(vec_, start_, count_, dest_) \
-    _Generic((dest_),                                                   \
+    (TE_FC_VEC_DESTROY(),                                               \
+     _Generic((dest_),                                                  \
              te_vec *: te_fc_vec_move,                                  \
-             default: te_fc_vec_move_drop)(vec_, start_, count_, dest_)
+             default: te_fc_vec_move_drop)(vec_, start_, count_, dest_))
 
 /*@ requires \valid(vec);
-    assigns vec->data.ptr, vec->data.size, vec->data.len TE_FC_VEC_MORE_;
+    assigns vec->data.ptr, vec->data.size, vec->data.len;
     ensures vec->data.len % vec->element_size == 0; */
 extern void te_vec_remove(te_vec *vec, size_t start_index, size_t count);
+#define te_vec_remove(vec_, start_index_, count_) \
+    (TE_FC_VEC_DESTROY(), te_vec_remove(vec_, start_index_, count_))
 
 /* That elements are sorted is not promised. Do not use old pointers to them. */
 /*@ requires \valid(vec);

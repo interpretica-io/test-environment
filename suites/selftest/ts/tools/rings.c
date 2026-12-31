@@ -26,11 +26,6 @@
 
 #include "tapi_test.h"
 
-static unsigned int destroy_cnt;
-
-/* What a destructor changes, for proofs only */
-#define TE_FC_CB_ASSIGNS destroy_cnt
-
 #include "te_alloc.h"
 #include "te_ring.h"
 
@@ -38,6 +33,7 @@ static unsigned int destroy_cnt;
 //@ ghost unsigned int te_fc_checked;
 
 static te_vec_item_destroy_fn count_destroy;
+static unsigned int destroy_cnt;
 
 /*@ assigns destroy_cnt; */
 static void
@@ -46,6 +42,10 @@ count_destroy(const void *item)
     UNUSED(item);
     destroy_cnt++;
 }
+
+/* How to call the destructor, for proofs only */
+#undef TE_FC_VEC_DESTROY
+#define TE_FC_VEC_DESTROY() count_destroy(NULL)
 
 /*@ requires 1 <= max_ring_size < INT_MAX;
     assigns destroy_cnt, te_fc_checked, te_fc_jump;
@@ -138,7 +138,7 @@ check_ring_get(unsigned int max_ring_size)
         /*@ loop invariant 0 <= i <= batch_size;
             loop assigns i, ring.ring_size, ring.rptr, ring.fill,
                 ring.data.data.ptr, ring.data.data.size, ring.data.data.len,
-                te_fc_jump;
+                destroy_cnt, te_fc_jump;
             loop variant batch_size - i; */
         for (i = 0; i < batch_size; i++)
         {
