@@ -77,14 +77,217 @@
 #include "tapi_test.h"
 #include "tapi_rpc_params.h"
 #include "tapi_sockaddr.h"
+#include "ipstack_ts.h"
+
+/* Make a template of a packet */
+/*@ requires len == 0 || \valid_read((char *)payload + (0 .. len - 1));
+    assigns te_fc_jump;
+    ensures \result != \null; */
+static asn_value *
+make_ip4_template(const void *payload, size_t len)
+{
+    asn_value *template = NULL;
+
+    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
+                                          ndn_ip4_header,
+                                          "#ip4", NULL));
+    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
+                                          ndn_eth_header,
+                                          "#eth", NULL));
+    CHECK_RC(tapi_tad_tmpl_ptrn_set_payload_plain(&template, false,
+                                                  payload, len));
+
+    return template;
+}
+
+/*
+ * Set the checksum of the header according to the test parameter, tell
+ * whether the packet has to be received.
+ */
+/*@ requires template != \null;
+    requires te_fc_str(hcsum);
+    assigns te_fc_jump; */
+static te_bool3
+set_header_checksum(asn_value *template, const char *hcsum)
+{
+    const char *value_str;
+    uintmax_t   value = 0;
+    char        buf[32];
+
+    if (strcmp(hcsum, "correct") == 0)
+        return TE_BOOL3_TRUE;
+
+    value_str = te_str_strip_prefix(hcsum, "=");
+    if (value_str != NULL)
+    {
+        CHECK_RC(te_strtoumax(value_str, 0, &value));
+        CHECK_RC(asn_write_int32(template, value,
+                                 "pdus.0.#ip4.h-checksum.#plain"));
+        return TE_BOOL3_ANY;
+    }
+
+    value_str = te_str_strip_prefix(hcsum, "+");
+    if (value_str == NULL)
+    {
+        /*@ assert defect: value_str == \null; */
+        TEST_FAIL("Invalid 'hcsum' parameter value '%s'", hcsum);
+    }
+
+    CHECK_RC(te_strtoumax(value_str, 0, &value));
+    TE_SPRINTF(buf, "expr:%ju", value);
+    CHECK_RC(asn_write_string(template, buf,
+                              "pdus.0.#ip4.h-checksum.#script"));
+    return TE_BOOL3_FALSE;
+}
+
+/* How many times the packet was as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/* Check the received packet */
+/*@ requires received >= 0 && \valid_read(packet + (0 .. received - 1));
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
+static void
+check_packet(const uint8_t *packet, ssize_t received, size_t payload_len,
+             int proto, in_addr_t src_addr, in_addr_t dst_addr)
+{
+    struct iphdr hdr;
+    size_t       hdr_len;
+    size_t       tot_len;
+    uint16_t     sum;
+
+    if (received < (ssize_t)sizeof(hdr))
+    {
+        /*@ assert defect: received < sizeof(struct iphdr); */
+        TEST_FAIL("Received packet is too short");
+    }
+    memcpy(&hdr, packet, sizeof(hdr));
+
+    /* Check header length */
+    hdr_len = (size_t)hdr.ihl * 4;
+    if (hdr_len < sizeof(hdr) || hdr_len > (size_t)received)
+    {
+        /*@ assert defect: hdr_len < sizeof(struct iphdr) ||
+                           hdr_len > received; */
+        TEST_FAIL("Header length field is wrong");
+    }
+    if (hdr_len > sizeof(hdr))
+        WARN("IP header has %zu bytes of additional options",
+             hdr_len - sizeof(hdr));
+
+    /* Check total length */
+    tot_len = ntohs(hdr.tot_len);
+    if (tot_len != payload_len + hdr_len)
+    {
+        /*@ assert defect: tot_len != (size_t)(payload_len + hdr_len); */
+        TEST_FAIL("Total length field differs from expected");
+    }
+    if ((size_t)received != tot_len)
+    {
+        /*@ assert defect: received != tot_len; */
+        TEST_FAIL("Number of received bytes differs from expected");
+    }
+
+    /* Check protocol */
+    if (hdr.protocol != proto)
+    {
+        /*@ assert defect: hdr.protocol != proto; */
+        TEST_FAIL("Protocol field was corrupted");
+    }
+
+    /* IP checksum test */
+    sum = calculate_checksum(packet, hdr_len);
+    if (sum != UINT16_MAX)
+    {
+        /*@ assert defect: sum != UINT16_MAX; */
+        TEST_FAIL("IP header's checksum was corrupted");
+    }
+
+    /* Check IP addresses */
+    if (hdr.saddr != src_addr)
+    {
+        /*@ assert defect: hdr.saddr != src_addr; */
+        TEST_FAIL("Source IP field was corrupted");
+    }
+    if (hdr.daddr != dst_addr)
+    {
+        /*@ assert defect: hdr.daddr != dst_addr; */
+        TEST_FAIL("Destination IP field was corrupted");
+    }
+
+    /*@ assert objective_packet: received == tot_len &&
+          tot_len == (size_t)(payload_len + hdr_len) &&
+          hdr.protocol == proto && sum == UINT16_MAX &&
+          hdr.saddr == src_addr && hdr.daddr == dst_addr; */
+    //@ ghost te_fc_checked++;
+}
+
+/* How many times it was as expected whether there is a packet */
+//@ ghost int te_fc_received;
+
+/* Check that a packet is received or not, and what is in it */
+/*@ requires te_fc_rpcs_live(pco);
+    requires recv_socket >= 0;
+    requires 0 < buf_len <= SSIZE_MAX;
+    requires \valid(buf + (0 .. buf_len - 1));
+    requires te_fc_checked < INT_MAX && te_fc_received < INT_MAX;
+    assigns te_fc_checked, te_fc_received, te_fc_jump, buf[0 .. buf_len - 1],
+            pco->_errno, pco->err_jump, pco->iut_err_jump;
+    ensures counted: te_fc_received == \old(te_fc_received) + 1; */
+static void
+check_reception(rcf_rpc_server *pco, int recv_socket, uint8_t *buf,
+                size_t buf_len, te_bool3 receive, size_t payload_len,
+                int proto, in_addr_t src_addr, in_addr_t dst_addr)
+{
+    ssize_t received;
+
+    RPC_AWAIT_IUT_ERROR(pco);
+    received = rpc_recv(pco, recv_socket, buf, buf_len, RPC_MSG_DONTWAIT);
+    if (received == -1)
+    {
+        if (RPC_ERRNO(pco) != RPC_EAGAIN)
+        {
+            /*@ assert defect: pco->_errno != RPC_EAGAIN; */
+            TEST_FAIL("recv() failed with unexpected errno %r",
+                      RPC_ERRNO(pco));
+        }
+        if (receive == TE_BOOL3_TRUE)
+        {
+            /*@ assert defect: receive == TE_BOOL3_TRUE; */
+            TEST_FAIL("IPv4 packet is expected to be received, "
+                      "but it is not");
+        }
+    }
+    else
+    {
+        if (receive == TE_BOOL3_FALSE)
+        {
+            /*@ assert defect: receive == TE_BOOL3_FALSE; */
+            TEST_FAIL("IPv4 packet is expected to be not received, "
+                      "but it is");
+        }
+        if ((size_t)received > buf_len)
+        {
+            /*@ assert defect: received > buf_len; */
+            TEST_FAIL("More bytes are received than there is space for");
+        }
+        check_packet(buf, received, payload_len, proto, src_addr, dst_addr);
+    }
+
+    /*@ assert objective_reception: received == -1 ?
+          receive != TE_BOOL3_TRUE && pco->_errno == RPC_EAGAIN :
+          receive != TE_BOOL3_FALSE &&
+          te_fc_checked == \at(te_fc_checked, Pre) + 1; */
+    //@ ghost te_fc_received++;
+}
 
 int
 main(int argc, char *argv[])
 {
-    int                         pld_len;
+    unsigned int                pld_len;
     const char                 *hcsum;
 
-    uint8_t                     ip_header_len;
 
     tapi_env_host               *host_csap = NULL;
     rcf_rpc_server              *pco = NULL;
@@ -102,16 +305,17 @@ main(int argc, char *argv[])
 
     asn_value                   *template = NULL;
 
-    void                       *send_buf = NULL;
-    void                       *recv_buf = NULL;
+    uint8_t                    *send_buf = NULL;
+    uint8_t                    *recv_buf = NULL;
     size_t                      send_buf_len;
     size_t                      recv_buf_len;
 
     te_bool3                    receive;
-    ssize_t                     r;
 
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
+    //@ ghost te_fc_received = 0;
 
     TEST_GET_HOST(host_csap);
     TEST_GET_PCO(pco);
@@ -121,7 +325,7 @@ main(int argc, char *argv[])
     TEST_GET_LINK_ADDR(csap_hwaddr);
     TEST_GET_LINK_ADDR(sock_hwaddr);
     TEST_GET_IF(csap_if);
-    TEST_GET_INT_PARAM(pld_len);
+    TEST_GET_UINT_PARAM(pld_len);
     TEST_GET_PROTOCOL(proto);
     TEST_GET_STRING_PARAM(hcsum);
 
@@ -145,49 +349,8 @@ main(int argc, char *argv[])
                                   &ip4_send_csap));
 
     /* Prepare data-sending template */
-    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
-                                          ndn_ip4_header,
-                                          "#ip4", NULL));
-    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
-                                          ndn_eth_header,
-                                          "#eth", NULL));
-    CHECK_RC(tapi_tad_tmpl_ptrn_set_payload_plain(&template, false,
-                                                  send_buf, send_buf_len));
-
-    /* 'hcsum' parameter processing */
-    if (strcmp(hcsum, "correct") == 0)
-    {
-        /* Nothing to do */
-        receive = TE_BOOL3_TRUE;
-    }
-    else if (hcsum[0] == '=' || hcsum[0] == '+')
-    {
-        char           *end;
-        unsigned long   v = strtoul(hcsum + 1, &end, 0);
-
-        if (end == hcsum + 1 || *end != '\0')
-            TEST_FAIL("Invalide 'hcsum' parameter value '%s'", hcsum);
-
-        if (hcsum[0] == '=')
-        {
-            CHECK_RC(asn_write_int32(template, v,
-                                     "pdus.0.#ip4.h-checksum.#plain"));
-            receive = TE_BOOL3_ANY;
-        }
-        else
-        {
-            char buf[32];
-
-            snprintf(buf, sizeof(buf), "expr:%lu", v);
-            CHECK_RC(asn_write_string(template, buf,
-                                      "pdus.0.#ip4.h-checksum.#script"));
-            receive = TE_BOOL3_FALSE;
-        }
-    }
-    else
-    {
-        TEST_FAIL("Invalide 'hcsum' parameter value '%s'", hcsum);
-    }
+    template = make_ip4_template(send_buf, send_buf_len);
+    receive = set_header_checksum(template, hcsum);
 
     /* Start sending data */
     CHECK_RC(tapi_tad_trsend_start(host_csap->ta, 0, ip4_send_csap,
@@ -196,53 +359,12 @@ main(int argc, char *argv[])
     MSLEEP(100);
 
     /* Start receiving data */
-    RPC_AWAIT_IUT_ERROR(pco);
-    r = rpc_recv(pco, recv_socket, recv_buf, recv_buf_len,
-                 RPC_MSG_DONTWAIT);
-    if (r == -1)
-    {
-        CHECK_RPC_ERRNO(pco, RPC_EAGAIN, "recv() with MSG_DONTWAIT");
-        if (receive == TE_BOOL3_TRUE)
-            TEST_FAIL("IPv4 packet is expected to be received, "
-                      "but it is not");
-        TEST_SUCCESS;
-    }
-    else
-    {
-        if (receive == TE_BOOL3_FALSE)
-            TEST_FAIL("IPv4 packet is expected to be not received, "
-                      "but it is");
-    }
+    check_reception(pco, recv_socket, recv_buf, recv_buf_len, receive,
+                    send_buf_len, proto_rpc2h(proto),
+                    SIN(csap_addr)->sin_addr.s_addr,
+                    SIN(sock_addr)->sin_addr.s_addr);
 
-    /* Check IP header */
-    /* Check header length */
-    ip_header_len = ((struct iphdr *)recv_buf)->ihl;
-    if (ip_header_len > 5)
-        WARN("IP header has %d fields of "
-             "additional options", ip_header_len - 5);
-
-    /* Check total length */
-    if (ntohs(((struct iphdr *)recv_buf)->tot_len) !=
-            send_buf_len + ip_header_len * 4)
-        TEST_FAIL("Total length field differs from expected");
-
-    /* Check protocol */
-    if (((struct iphdr *)recv_buf)->protocol != proto_rpc2h(proto))
-        TEST_FAIL("Protocol field was corrupted");
-
-    /* IP checksum test */
-    if (~(short)calculate_checksum(recv_buf,
-                            ((size_t)ip_header_len) * 4))
-        TEST_FAIL("IP header's checksum was corrupted");
-
-    /* Check IP addresses */
-    if (SIN(csap_addr)->sin_addr.s_addr !=
-            ((struct iphdr *)recv_buf)->saddr)
-        TEST_FAIL("Source IP field was corrupted");
-    if (SIN(sock_addr)->sin_addr.s_addr !=
-            ((struct iphdr *)recv_buf)->daddr)
-        TEST_FAIL("Destination IP field was corrupted");
-
+    /*@ assert objective: te_fc_received == 1; */
     TEST_SUCCESS;
 
 cleanup:

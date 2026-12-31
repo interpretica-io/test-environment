@@ -76,106 +76,75 @@
 #include "tapi_test.h"
 #include "tapi_rpc_params.h"
 #include "tapi_sockaddr.h"
+#include "ipstack_ts.h"
 
-int
-main(int argc, char *argv[])
+static const uint16_t ip_eth = ETHERTYPE_IP;
+
+/*@ requires \valid_read(csap_addr) && \valid_read(sock_addr);
+    requires \valid_read(csap_hwaddr) && \valid_read(sock_hwaddr);
+    requires te_fc_str(ta) && te_fc_str(if_name);
+    requires \valid(csap);
+    assigns *csap, te_fc_jump;
+    ensures *csap != CSAP_INVALID_HANDLE; */
+static void
+create_icmp_csap(const char *ta, const char *if_name,
+                 const struct sockaddr *csap_addr,
+                 const struct sockaddr *sock_addr,
+                 const struct sockaddr *csap_hwaddr,
+                 const struct sockaddr *sock_hwaddr,
+                 csap_handle_t *csap)
 {
-    const uint16_t              ip_eth = ETHERTYPE_IP;
-    tapi_env_host              *host_csap = NULL;
-    rcf_rpc_server             *pco = NULL;
-    rcf_rpc_server             *pco_a = NULL;
-    const struct sockaddr      *csap_addr;
-    const struct sockaddr      *sock_addr;
-    const struct sockaddr      *csap_hwaddr;
-    const struct sockaddr      *sock_hwaddr;
-    const struct if_nameindex  *csap_if;
-    int                         type;
-    int                         code;
-    const char                 *chksum;
+    asn_value *csap_spec = NULL;
 
-    csap_handle_t               send_csap = CSAP_INVALID_HANDLE;
-    asn_value                  *csap_spec = NULL;
-    asn_value                  *template = NULL;
-
-    int                         recv_socket = -1;
-
-    void                       *recv_buf = NULL;
-    size_t                      recv_buf_len = 0;
-    ssize_t                     r;
-
-    uint8_t                     ip_header_len;
-
-    bool sum_ok;
-
-    TEST_START;
-
-    TEST_GET_HOST(host_csap);
-    TEST_GET_PCO(pco);
-    TEST_GET_PCO(pco_a);
-    TEST_GET_ADDR(pco_a, csap_addr);
-    TEST_GET_ADDR(pco, sock_addr);
-    TEST_GET_LINK_ADDR(csap_hwaddr);
-    TEST_GET_LINK_ADDR(sock_hwaddr);
-    TEST_GET_IF(csap_if);
-    TEST_GET_INT_PARAM(type);
-    TEST_GET_INT_PARAM(code);
-    TEST_GET_STRING_PARAM(chksum);
-
-    /* Create buffer to receive ICMP message */
-    recv_buf_len = sizeof(struct icmphdr) +
-                   sizeof(struct iphdr) +
-                   MAX_IPOPTLEN;
-    recv_buf = te_make_buf_by_len(recv_buf_len);
-
-    /* Create RAW socket */
-    recv_socket = rpc_socket(pco, RPC_PF_INET,
-                             RPC_SOCK_RAW, RPC_IPPROTO_ICMP);
-
-    /* Add icmp4 layer to the CSAP */
-    CHECK_RC(tapi_tad_csap_add_layer(&csap_spec,
-                                     ndn_icmp4_csap,
-                                     "#icmp4",
-                                     NULL));
-    /* Add ip4 layer to the CSAP */
+    CHECK_RC(tapi_tad_csap_add_layer(&csap_spec, ndn_icmp4_csap,
+                                     "#icmp4", NULL));
     CHECK_RC(tapi_ip4_add_csap_layer(&csap_spec,
                                      SIN(csap_addr)->sin_addr.s_addr,
                                      SIN(sock_addr)->sin_addr.s_addr,
-                                     IPPROTO_ICMP,
-                                     -1,
-                                     -1));
-    /* Add ethernet layer to the CSAP*/
-    CHECK_RC(tapi_eth_add_csap_layer(&csap_spec,
-                                     csap_if->if_name,
-                                     TAD_ETH_RECV_NO,
+                                     IPPROTO_ICMP, -1, -1));
+    CHECK_RC(tapi_eth_add_csap_layer(&csap_spec, if_name, TAD_ETH_RECV_NO,
                                      (const uint8_t *)sock_hwaddr->sa_data,
                                      (const uint8_t *)csap_hwaddr->sa_data,
-                                     &ip_eth,
-                                     TE_BOOL3_ANY,
-                                     TE_BOOL3_ANY));
-    /* Create CSAP */
-    CHECK_RC(tapi_tad_csap_create(host_csap->ta, 0,
-                                  "icmp4.ip4.eth",
-                                  csap_spec,
-                                  &send_csap));
+                                     &ip_eth, TE_BOOL3_ANY, TE_BOOL3_ANY));
+    CHECK_RC(tapi_tad_csap_create(ta, 0, "icmp4.ip4.eth", csap_spec, csap));
 
-    /* Prepare data-sending template */
-    CHECK_RC(tapi_icmp4_add_pdu(&template, NULL,
-                                false, type, code));
-    CHECK_RC(tapi_ip4_add_pdu(&template, NULL,
-                              false,
+    asn_free_value(csap_spec);
+}
+
+/* Make a template of a message */
+/*@ requires \valid_read(csap_addr) && \valid_read(sock_addr);
+    requires \valid_read(csap_hwaddr) && \valid_read(sock_hwaddr);
+    assigns te_fc_jump;
+    ensures \result != \null; */
+static asn_value *
+make_icmp_template(int type, int code,
+                   const struct sockaddr *csap_addr,
+                   const struct sockaddr *sock_addr,
+                   const struct sockaddr *csap_hwaddr,
+                   const struct sockaddr *sock_hwaddr)
+{
+    asn_value *template = NULL;
+
+    CHECK_RC(tapi_icmp4_add_pdu(&template, NULL, false, type, code));
+    CHECK_RC(tapi_ip4_add_pdu(&template, NULL, false,
                               SIN(csap_addr)->sin_addr.s_addr,
                               SIN(sock_addr)->sin_addr.s_addr,
-                              IPPROTO_ICMP,
-                              -1,
-                              -1));
-    CHECK_RC(tapi_eth_add_pdu(&template, NULL,
-                              false,
+                              IPPROTO_ICMP, -1, -1));
+    CHECK_RC(tapi_eth_add_pdu(&template, NULL, false,
                               (const uint8_t *)sock_hwaddr->sa_data,
                               (const uint8_t *)csap_hwaddr->sa_data,
-                              &ip_eth,
-                              TE_BOOL3_ANY,
-                              TE_BOOL3_ANY));
+                              &ip_eth, TE_BOOL3_ANY, TE_BOOL3_ANY));
 
+    return template;
+}
+
+/* Fill fields which messages of the type have */
+/*@ requires template != \null;
+    requires te_fc_rpcs_live(pco);
+    assigns te_fc_jump, pco->_errno, pco->err_jump, pco->iut_err_jump; */
+static void
+set_icmp_fields(asn_value *template, rcf_rpc_server *pco, int type)
+{
     if (type == 0 || type == 8 || type == 13 || type == 14
             || type == 15 || type == 16
             || type == 17 || type == 18)
@@ -231,23 +200,145 @@ main(int argc, char *argv[])
                                  "pdus.0.#icmp4.redirect-gw.#plain"));
 
     }
+}
 
-    if (strcmp(chksum, "correct") == 0)
-        sum_ok = true;
-    else if (chksum[0] == '+')
+/* How many times the message was as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/* Check the received message */
+/*@ requires 0 < buf_len <= SSIZE_MAX;
+    requires \valid_read(packet + (0 .. buf_len - 1));
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
+static void
+check_message(const uint8_t *packet, size_t buf_len, ssize_t received,
+              int type, int code, bool sum_ok)
+{
+    struct iphdr   ip_hdr;
+    struct icmphdr icmp_hdr;
+    size_t         ip_hdr_len;
+    uint16_t       sum;
+
+    if (received < (ssize_t)(sizeof(ip_hdr) + sizeof(icmp_hdr)))
     {
-        char           *end;
-        unsigned long   v = strtoul(chksum + 1, &end, 0);
-
-        if (end == chksum + 1 || *end != '\0')
-            TEST_FAIL("Invalide 'chksum' parameter value '%s'", chksum);
-
-        CHECK_RC(asn_write_int32(template, v,
-                                 "pdus.1.#ip4.pld-checksum.#diff"));
-        sum_ok = false;
+        /*@ assert defect: received <
+              sizeof(struct iphdr) + sizeof(struct icmphdr); */
+        TEST_FAIL("Number of received bytes is less than "
+                  "minimal expected %zu", sizeof(ip_hdr) + sizeof(icmp_hdr));
     }
-    else
-        TEST_FAIL("Invalide 'chksum' parameter value '%s'", chksum);
+    if ((size_t)received > buf_len)
+    {
+        /*@ assert defect: received > buf_len; */
+        TEST_FAIL("More bytes are received than there is space for");
+    }
+    memcpy(&ip_hdr, packet, sizeof(ip_hdr));
+
+    /* Check header length */
+    ip_hdr_len = (size_t)ip_hdr.ihl * 4;
+    if (ip_hdr_len < sizeof(ip_hdr) ||
+        ip_hdr_len + sizeof(icmp_hdr) > (size_t)received)
+    {
+        /*@ assert defect: ip_hdr_len < sizeof(struct iphdr) ||
+              ip_hdr_len + sizeof(struct icmphdr) > received; */
+        TEST_FAIL("Header length field is wrong");
+    }
+    if (ip_hdr_len > sizeof(ip_hdr))
+        WARN("IP header has %zu bytes of additional options",
+             ip_hdr_len - sizeof(ip_hdr));
+
+    memcpy(&icmp_hdr, packet + ip_hdr_len, sizeof(icmp_hdr));
+    sum = calculate_checksum(packet + ip_hdr_len, sizeof(icmp_hdr));
+
+    if (icmp_hdr.type != type)
+    {
+        /*@ assert defect: icmp_hdr.type != type; */
+        TEST_FAIL("ICMP message was received with corrupted type field");
+    }
+    if (icmp_hdr.code != code)
+    {
+        /*@ assert defect: icmp_hdr.code != code; */
+        TEST_FAIL("ICMP message was received with corrupted code field");
+    }
+    if (sum_ok && sum != UINT16_MAX)
+    {
+        /*@ assert defect: sum_ok && sum != UINT16_MAX; */
+        TEST_FAIL("ICMP message was unexpectedly received with "
+                  "corrupted checksum field");
+    }
+    if (!sum_ok && sum == UINT16_MAX)
+    {
+        /*@ assert defect: !sum_ok && sum == UINT16_MAX; */
+        TEST_FAIL("ICMP message was unexpectedly received with "
+                  "correct checksum field");
+    }
+
+    /*@ assert objective_message: icmp_hdr.type == type &&
+          icmp_hdr.code == code && (sum_ok <==> sum == UINT16_MAX); */
+    //@ ghost te_fc_checked++;
+}
+
+int
+main(int argc, char *argv[])
+{
+    tapi_env_host              *host_csap = NULL;
+    rcf_rpc_server             *pco = NULL;
+    rcf_rpc_server             *pco_a = NULL;
+    const struct sockaddr      *csap_addr;
+    const struct sockaddr      *sock_addr;
+    const struct sockaddr      *csap_hwaddr;
+    const struct sockaddr      *sock_hwaddr;
+    const struct if_nameindex  *csap_if;
+    int                         type;
+    int                         code;
+    const char                 *chksum;
+
+    csap_handle_t               send_csap = CSAP_INVALID_HANDLE;
+    asn_value                  *template = NULL;
+
+    int                         recv_socket = -1;
+
+    uint8_t                    *recv_buf = NULL;
+    size_t                      recv_buf_len = 0;
+    ssize_t                     r;
+
+
+    bool sum_ok;
+
+    TEST_START;
+    //@ ghost te_fc_checked = 0;
+
+    TEST_GET_HOST(host_csap);
+    TEST_GET_PCO(pco);
+    TEST_GET_PCO(pco_a);
+    TEST_GET_ADDR(pco_a, csap_addr);
+    TEST_GET_ADDR(pco, sock_addr);
+    TEST_GET_LINK_ADDR(csap_hwaddr);
+    TEST_GET_LINK_ADDR(sock_hwaddr);
+    TEST_GET_IF(csap_if);
+    TEST_GET_INT_PARAM(type);
+    TEST_GET_INT_PARAM(code);
+    TEST_GET_STRING_PARAM(chksum);
+
+    /* Create buffer to receive ICMP message */
+    recv_buf_len = sizeof(struct icmphdr) +
+                   sizeof(struct iphdr) +
+                   MAX_IPOPTLEN;
+    recv_buf = te_make_buf_by_len(recv_buf_len);
+
+    /* Create RAW socket */
+    recv_socket = rpc_socket(pco, RPC_PF_INET,
+                             RPC_SOCK_RAW, RPC_IPPROTO_ICMP);
+
+    /* Create CSAP */
+    create_icmp_csap(host_csap->ta, csap_if->if_name, csap_addr, sock_addr,
+                     csap_hwaddr, sock_hwaddr, &send_csap);
+
+    /* Prepare data-sending template */
+    template = make_icmp_template(type, code, csap_addr, sock_addr,
+                                  csap_hwaddr, sock_hwaddr);
+    set_icmp_fields(template, pco, type);
+    sum_ok = set_checksum(template, chksum);
 
     /* Start sending data via CSAP */
     CHECK_RC(tapi_tad_trsend_start(host_csap->ta, 0, send_csap,
@@ -260,50 +351,9 @@ main(int argc, char *argv[])
     r = rpc_recv(pco, recv_socket, recv_buf, recv_buf_len,
                  RPC_MSG_DONTWAIT);
 
-    if (r < (ssize_t)(sizeof(struct icmphdr) + sizeof(struct iphdr)))
-        TEST_FAIL("Number of received bytes is less than "
-                  "minimal expected %d",
-                  sizeof(struct icmphdr) + sizeof(struct iphdr));
+    check_message(recv_buf, recv_buf_len, r, type, code, sum_ok);
 
-    /* Check received data */
-    /* Check header length */
-    ip_header_len = ((struct iphdr *)recv_buf)->ihl;
-    if (ip_header_len > 5)
-        WARN("IP header has %d fields of "
-             "additional options", ip_header_len - 5);
-
-    /* Check ICMP header's fields */
-    /* Check type field */
-    if (sum_ok)
-    {
-        if (((struct icmphdr *)
-                    (recv_buf + ip_header_len * 4))->type != type)
-            TEST_FAIL("ICMP message was received with "
-                      "corrupted type field");
-        /* Check code field */
-        if (((struct icmphdr *)
-                    (recv_buf + ip_header_len * 4))->code != code)
-            TEST_FAIL("ICMP message was received with "
-                      "corrupted code field");
-        /* Check checksum field */
-        if (~(short)calculate_checksum(recv_buf + ip_header_len * 4,
-                                    sizeof(struct icmphdr)))
-            TEST_FAIL("ICMP message was unexpectedly "
-                      "received with "
-                      "corrupted checksum field");
-    }
-    else
-    {
-        /* Check checksum field */
-        if (~(short)calculate_checksum(recv_buf + ip_header_len * 4,
-                                    sizeof(struct icmphdr)))
-            ;
-        else
-            TEST_FAIL("ICMP message was unexpectedly "
-                      "received with "
-                      "correct checksum field");
-    }
-
+    /*@ assert objective: te_fc_checked == 1; */
     TEST_SUCCESS;
 
 cleanup:
@@ -311,7 +361,6 @@ cleanup:
     CLEANUP_RPC_CLOSE(pco, recv_socket);
 
     asn_free_value(template);
-    asn_free_value(csap_spec);
 
     if (host_csap != NULL)
         CLEANUP_CHECK_RC(rcf_ta_csap_destroy(host_csap->ta,
