@@ -87,7 +87,7 @@ main(int argc, char *argv[])
 
 cleanup:
 
-    if (tcp_srv_csap != CSAP_INVALID_HANDLE)
+    if (iut_host != NULL)
         CLEANUP_CHECK_RC(rcf_ta_csap_destroy(iut_host->ta, 0,
                                              tcp_srv_csap));
 
