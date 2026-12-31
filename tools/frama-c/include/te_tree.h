@@ -113,4 +113,75 @@ extern const te_tree *te_fc_tree_node(void);
         te_fc_rc_ == TE_EOK ? 0 : te_fc_rc_;                        \
     })
 
+/* It is NULL if arguments do not suit the type */
+/*@ requires name == \null || te_fc_str(name);
+    requires te_fc_str(type);
+    assigns \nothing;
+    ensures \result == \null || \valid(\result); */
+extern te_tree *te_fc_tree_make_typed(const char *name, const char *type);
+
+/*
+ * WP does not see the contract of a function with variable arguments. They
+ * are computed, but not checked against the type.
+ */
+#define te_tree_make_typed(name_, type_, ...) \
+    ((void)(0, ## __VA_ARGS__), te_fc_tree_make_typed(name_, type_))
+
+/*@ requires \valid(tree);
+    requires te_fc_str(attr);
+    requires fmt_not_null: te_fc_str(value_fmt);
+    assigns \nothing; */
+extern te_errno te_tree_add_attr(te_tree *tree, const char *attr,
+                                 const char *value_fmt, ...);
+
+/*@ requires \valid(tree) && \valid(child);
+    assigns \nothing; */
+extern void te_tree_add_child(te_tree *tree, te_tree *child);
+
+/*@ requires \valid_read(tree);
+    requires te_fc_str(attr);
+    requires result == \null || \valid(result);
+    assigns *result; */
+extern te_errno te_tree_get_int_attr(const te_tree *tree, const char *attr,
+                                   intmax_t *result);
+
+/*@ requires \valid_read(tree);
+    requires te_fc_str(attr);
+    requires result == \null || \valid(result);
+    assigns *result;
+    ensures \result == 0 && result != \null ==> \is_finite(*result); */
+extern te_errno te_tree_get_float_attr(const te_tree *tree, const char *attr,
+                                   double *result);
+
+/*@ requires \valid_read(tree);
+    requires te_fc_str(attr);
+    requires result == \null || \valid(result);
+    assigns *result;
+    ensures \result == 0 && result != \null ==>
+      *result == 0 || *result == 1; */
+extern te_errno te_tree_get_bool_attr(const te_tree *tree, const char *attr,
+                                   bool *result);
+
+/*@ requires \valid_read(tree);
+    assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern const char *te_tree_get_type(const te_tree *tree);
+
+/*@ requires \valid_read(tree);
+    assigns \nothing; */
+extern unsigned int te_tree_count_children(const te_tree *tree);
+
+/*@ requires \valid_read(tree);
+    assigns \nothing;
+    ensures \result == \null || \valid_read(\result); */
+extern const te_tree *te_tree_first_child(const te_tree *tree);
+
+/*@ requires \valid_read(tree);
+    requires bad == \null || \valid(bad);
+    assigns *bad;
+    ensures \result == 0 || \result == 1;
+    ensures \result != 0 && bad != \null ==> *bad == \old(*bad); */
+extern bool te_tree_validate_types(const te_tree *tree, bool allow_unknown,
+                                   const te_tree **bad);
+
 #endif /* !__TE_FC_TE_TREE_H__ */
