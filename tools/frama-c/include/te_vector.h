@@ -72,6 +72,12 @@ extern void te_vec_reset(te_vec *vec);
     ensures vec->data.len == 0; */
 extern void te_vec_free(te_vec *vec);
 
+/*@ requires \valid(vec);
+    requires pointers: vec->element_size == sizeof(void *);
+    assigns vec->data.ptr, vec->data.size, vec->data.len;
+    ensures vec->data.len == 0; */
+extern void te_vec_deep_free(te_vec *vec);
+
 /*
  * What is in a vector is not modelled, but an element of a vector of strings
  * is a string or NULL.
