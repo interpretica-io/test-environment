@@ -28,7 +28,7 @@
 #include "te_bufs.h"
 #include "te_str.h"
 
-static const char *mode_names[] = {
+static const char *const mode_names[] = {
     [TE_STRING_URI_ESCAPE_BASE] = "generic URI",
     [TE_STRING_URI_ESCAPE_USER] = "userinfo",
     [TE_STRING_URI_ESCAPE_HOST] = "host",
@@ -39,6 +39,12 @@ static const char *mode_names[] = {
     [TE_STRING_URI_ESCAPE_FRAG] = "fragment"
 };
 
+/* How many checks were passed, for proofs only */
+//@ ghost unsigned int te_fc_checked;
+
+/*@ assigns te_fc_checked, te_fc_jump;
+    ensures counted:
+      te_fc_checked == (unsigned int)(\old(te_fc_checked) + 1); */
 static void
 check_unreserved(void)
 {
@@ -46,40 +52,65 @@ check_unreserved(void)
                                       TE_FILL_SPEC_URI_CHUNK);
     te_string_uri_escape_mode mode;
 
+    CHECK_NOT_NULL(uri_part);
+    /*@ loop invariant TE_STRING_URI_ESCAPE_BASE <= mode <=
+          TE_STRING_URI_ESCAPE_FRAG + 1;
+        loop assigns mode, te_fc_jump;
+        loop variant TE_STRING_URI_ESCAPE_FRAG + 1 - mode; */
     for (mode = TE_STRING_URI_ESCAPE_BASE;
          mode <= TE_STRING_URI_ESCAPE_FRAG;
          mode++)
     {
         te_string result = TE_STRING_INIT;
+        const char *actual;
 
         te_string_append_escape_uri(&result, mode, uri_part);
+        actual = te_string_value(&result);
 
-        if (strcmp(result.ptr, uri_part))
+        if (strcmp(actual, uri_part) != 0)
         {
             ERROR("'%s' should not have changed, but got '%s'",
-                  uri_part, result.ptr);
+                  uri_part, actual);
             te_string_free(&result);
             free(uri_part);
+            /*@ assert defect: !te_fc_same_str(actual, uri_part); */
             TEST_VERDICT("Incorrect escaping for a %s", mode_names[mode]);
         }
+        /*@ assert objective_same: te_fc_same_str(actual, uri_part); */
         te_string_free(&result);
     }
 
+    //@ ghost te_fc_checked++;
     free(uri_part);
 }
 
+/*@ assigns te_fc_checked, te_fc_jump, te_fc_regexec_rc;
+    ensures counted:
+      te_fc_checked == (unsigned int)(\old(te_fc_checked) + 1); */
 static void
 check_obligatory_escaping(void)
 {
     char input[16];
     te_string_uri_escape_mode mode;
     regex_t re;
+    int comp_rc;
 
-    te_fill_spec_buf(input, sizeof(input) - 1,
-                     "[\1-\x20\"%<>\\^``{|}\x7F-\xFF]");
+    CHECK_RC(te_fill_spec_buf(input, sizeof(input) - 1,
+                              "[\1-\x20\"%<>\\^``{|}\x7F-\xFF]"));
     input[sizeof(input) - 1] = '\0';
-    regcomp(&re, "^(%[0-9A-F]{2}){15}$", REG_EXTENDED | REG_NOSUB);
+    /*@ assert text: valid_read_string(&input[0]); */
+    comp_rc = regcomp(&re, "^(%[0-9A-F]{2}){15}$", REG_EXTENDED | REG_NOSUB);
+    if (comp_rc != 0)
+    {
+        /*@ assert defect: comp_rc != 0; */
+        TEST_FAIL("Cannot compile a regular expression");
+    }
 
+    /*@ loop invariant TE_STRING_URI_ESCAPE_BASE <= mode <=
+          TE_STRING_URI_ESCAPE_FRAG + 1;
+        loop invariant valid_read_string(&input[0]);
+        loop assigns mode, te_fc_jump, te_fc_regexec_rc;
+        loop variant TE_STRING_URI_ESCAPE_FRAG + 1 - mode; */
     for (mode = TE_STRING_URI_ESCAPE_BASE;
          mode <= TE_STRING_URI_ESCAPE_FRAG;
          mode++)
@@ -88,125 +119,170 @@ check_obligatory_escaping(void)
 
         te_string_append_escape_uri(&result, mode, input);
 
-        if (regexec(&re, result.ptr, 0, NULL, 0) != 0)
+        if (regexec(&re, te_string_value(&result), 0, NULL, 0) != 0)
         {
             ERROR("'%s' should have been totally escaped, but got '%s'",
-                  input, result.ptr);
+                  input, te_string_value(&result));
             te_string_free(&result);
             regfree(&re);
+            /*@ assert defect: te_fc_regexec_rc != 0; */
             TEST_VERDICT("Incorrect escaping for a %s", mode_names[mode]);
         }
 
+        /*@ assert objective_escaped: te_fc_regexec_rc == 0; */
         te_string_free(&result);
     }
 
+    //@ ghost te_fc_checked++;
     regfree(&re);
 }
 
+/*@ requires te_fc_str(input) && te_fc_str(expected);
+    requires 0 <= mode <= TE_STRING_URI_ESCAPE_FRAG;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted:
+      te_fc_checked == (unsigned int)(\old(te_fc_checked) + 1); */
 static void
 check_uri_escape(const char *input, te_string_uri_escape_mode mode,
                  const char *expected)
 {
     te_string result = TE_STRING_INIT;
+    const char *actual;
 
     te_string_append_escape_uri(&result, mode, input);
 
-    if (strcmp(result.ptr, expected) != 0)
+    actual = te_string_value(&result);
+    if (strcmp(actual, expected) != 0)
     {
         ERROR("'%s' should have been escaped to '%s', got '%s'",
-              input, expected, result.ptr);
+              input, expected, actual);
         te_string_free(&result);
+        /*@ assert defect: !te_fc_same_str(actual, expected); */
         TEST_VERDICT("Incorrect escaping for a %s", mode_names[mode]);
     }
+    /*@ assert objective_expected: te_fc_same_str(actual, expected); */
+    //@ ghost te_fc_checked++;
     te_string_free(&result);
 }
 
+/** A key and its value */
+typedef struct key_value {
+    const char *key;
+    const char *value;
+} key_value;
+
+/*@ requires te_fc_str(expected);
+    requires \valid_read(pairs + (0 .. num - 1));
+    requires \forall integer p_; 0 <= p_ < num ==>
+      te_fc_str(pairs[p_].key) && te_fc_str(pairs[p_].value);
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted:
+      te_fc_checked == (unsigned int)(\old(te_fc_checked) + 1); */
 static void
-check_kvpair(const char *expected, ...)
+check_kvpair(const char *expected, unsigned int num, const key_value *pairs)
 {
-    va_list kv;
+    unsigned int i;
     te_kvpair_h kvp;
     te_string result = TE_STRING_INIT;
+    const char *actual;
 
     te_kvpair_init(&kvp);
-    va_start(kv, expected);
-
-    while (true)
-    {
-        const char *key = va_arg(kv, const char *);
-        const char *value;
-
-        if (key == NULL)
-            break;
-        value = va_arg(kv, const char *);
-
-        te_kvpair_add(&kvp, key, "%s", value);
-    }
-    va_end(kv);
+    /*@ loop invariant 0 <= i <= num;
+        loop assigns i, kvp, te_fc_jump;
+        loop variant num - i; */
+    for (i = 0; i < num; i++)
+        CHECK_RC(te_kvpair_add(&kvp, pairs[i].key, "%s", pairs[i].value));
 
     te_kvpair_to_uri_query(&kvp, &result);
     te_kvpair_fini(&kvp);
 
-    if (strcmp(result.ptr, expected) != 0)
+    actual = te_string_value(&result);
+    if (strcmp(actual, expected) != 0)
     {
-        ERROR("Expected '%s', got '%s'", expected, result.ptr);
+        ERROR("Expected '%s', got '%s'", expected, actual);
         te_string_free(&result);
+        /*@ assert defect: !te_fc_same_str(actual, expected); */
         TEST_VERDICT("Invalid escaping for key-value pairs");
     }
+    /*@ assert objective_expected: te_fc_same_str(actual, expected); */
+    //@ ghost te_fc_checked++;
     te_string_free(&result);
 }
 
+/*@ requires te_fc_str(expected);
+    requires \valid_read(items + (0 .. num - 1));
+    requires num <= INT_MAX;
+    requires \forall integer p_; 0 <= p_ < num ==> te_fc_str(items[p_]);
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted:
+      te_fc_checked == (unsigned int)(\old(te_fc_checked) + 1); */
 static void
-check_join_uri_path(const char *expected, ...)
+check_join_uri_path(const char *expected, unsigned int num,
+                    const char *const *items)
 {
     te_string result = TE_STRING_INIT;
+    const char *actual;
     te_vec vec = TE_VEC_INIT(const char *);
-    va_list args;
+    unsigned int i;
 
-    va_start(args, expected);
-
-    while (true)
-    {
-        const char *item = va_arg(args, const char *);
-
-        if (item == NULL)
-            break;
-
-        TE_VEC_APPEND(&vec, item);
-    }
-    va_end(args);
+    /*@ loop invariant 0 <= i <= num;
+        loop invariant vec.element_size == sizeof(char *);
+        loop invariant vec.data.len == i * sizeof(char *);
+        loop assigns i, vec, te_fc_jump;
+        loop variant num - i; */
+    for (i = 0; i < num; i++)
+        CHECK_RC(TE_VEC_APPEND(&vec, items[i]));
 
     te_string_join_uri_path(&result, &vec);
     te_vec_free(&vec);
 
-    if (strcmp(result.ptr, expected) != 0)
+    actual = te_string_value(&result);
+    if (strcmp(actual, expected) != 0)
     {
-        ERROR("Expected '%s', got '%s'", expected, result.ptr);
+        ERROR("Expected '%s', got '%s'", expected, actual);
         te_string_free(&result);
+        /*@ assert defect: !te_fc_same_str(actual, expected); */
         TEST_VERDICT("Invalid escaping for path segments");
     }
+    /*@ assert objective_expected: te_fc_same_str(actual, expected); */
+    //@ ghost te_fc_checked++;
     te_string_free(&result);
 }
 
+/*@ requires te_fc_str(expected);
+    requires scheme == \null || te_fc_str(scheme);
+    requires userinfo == \null || te_fc_str(userinfo);
+    requires host == \null || te_fc_str(host);
+    requires path == \null || te_fc_str(path);
+    requires query == \null || te_fc_str(query);
+    requires frag == \null || te_fc_str(frag);
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted:
+      te_fc_checked == (unsigned int)(\old(te_fc_checked) + 1); */
 static void
 check_uri_build(const char *scheme, const char *userinfo, const char *host,
                 unsigned int port, const char *path, const char *query,
                 const char *frag, const char *expected)
 {
     te_string str = TE_STRING_INIT;
+    const char *actual;
 
     te_string_build_uri(&str, scheme, userinfo, host, port, path, query, frag);
-    if (strcmp(str.ptr, expected) != 0)
+    actual = te_string_value(&str);
+    if (strcmp(actual, expected) != 0)
     {
         ERROR("Expected scheme: %s + userinfo: %s + host: %s:%u + path: %s + "
               "query: %s + frag: %s = '%s', got '%s'",
               te_str_empty_if_null(scheme), te_str_empty_if_null(userinfo),
               te_str_empty_if_null(host), port, te_str_empty_if_null(path),
               te_str_empty_if_null(query), te_str_empty_if_null(frag),
-              expected, str.ptr);
+              expected, actual);
         te_string_free(&str);
+        /*@ assert defect: !te_fc_same_str(actual, expected); */
         TEST_VERDICT("URI improperly constructed");
     }
+    /*@ assert objective_expected: te_fc_same_str(actual, expected); */
+    //@ ghost te_fc_checked++;
     te_string_free(&str);
 }
 
@@ -215,6 +291,7 @@ main(int argc, char **argv)
 {
     TEST_START;
 
+    //@ ghost te_fc_checked = 0;
     TEST_STEP("Checking URI non-escaping");
     check_unreserved();
 
@@ -244,10 +321,14 @@ main(int argc, char **argv)
                      "a=b&c=d?;e=f%23");
 
     TEST_STEP("Checking URI path joining");
-    check_join_uri_path("a/b%2Fc/d%3F", "a", "b/c", "d?", NULL);
+    check_join_uri_path("a/b%2Fc/d%3F", 3,
+                        (const char *const []){"a", "b/c", "d?"});
 
     TEST_STEP("Checking kvpair-to-query conversion");
-    check_kvpair("a=b&c=d%3De&e=f%26", "a", "b", "c", "d=e", "e", "f&", NULL);
+    check_kvpair("a=b&c=d%3De&e=f%26", 3,
+                 (const key_value[]){
+                     {"a", "b"}, {"c", "d=e"}, {"e", "f&"}
+                 });
 
     TEST_STEP("Check URI build");
     check_uri_build("http", "user", "example.com", 80, "/path", "query",
@@ -266,6 +347,8 @@ main(int argc, char **argv)
     check_uri_build(NULL, NULL, NULL, 0, NULL, "query", NULL, "?query");
     check_uri_build(NULL, NULL, NULL, 0, NULL, NULL, "frag", "#frag");
 
+    /* See objective_* for what every check is about */
+    /*@ assert objective: te_fc_checked == 20; */
     TEST_SUCCESS;
 
 cleanup:
