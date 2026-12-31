@@ -89,6 +89,41 @@ extern te_errno tapi_job_create(tapi_job_factory_t *factory,
                                 const char **env,
                                 tapi_job_t **job);
 
+/*
+ * A job with a name may be left running, tapi_job_recreate() finds it in
+ * another test. So a test does not have to destroy it.
+ */
+/*@ requires factory_not_released: te_fc_factory_usable(factory);
+    requires te_fc_str(program);
+    requires name == \null || te_fc_str(name);
+    requires \valid_read(argv);
+    requires \valid(job);
+    requires te_fc_room(te_fc_jobs_num);
+    assigns *job,
+            te_fc_jobs_num,
+            te_fc_jobs[te_fc_jobs_num].te_fc_state,
+            te_fc_jobs[te_fc_jobs_num].te_fc_factory;
+    ensures failed: \result != 0 ==>
+      *job == \old(*job) &&
+      te_fc_jobs_num == \old(te_fc_jobs_num);
+    ensures created: \result == 0 ==>
+      *job == &te_fc_jobs[\old(te_fc_jobs_num)] &&
+      te_fc_jobs_num == \old(te_fc_jobs_num) + 1 &&
+      te_fc_jobs[\old(te_fc_jobs_num)].te_fc_state == TE_FC_LINGERS &&
+      te_fc_jobs[\old(te_fc_jobs_num)].te_fc_factory == factory; */
+extern te_errno tapi_job_create_named(tapi_job_factory_t *factory,
+                                      const char *name,
+                                      const char *spawner,
+                                      const char *program,
+                                      const char **argv,
+                                      const char **env,
+                                      tapi_job_t **job);
+
+/*@ requires not_released: te_fc_job_usable(job);
+    assigns \nothing; */
+extern te_errno tapi_job_set_autorestart(tapi_job_t *job,
+                                         unsigned int value);
+
 /*@ requires factory_not_released: te_fc_factory_usable(factory);
     requires identifier != \null;
     requires \valid(job);

@@ -78,4 +78,11 @@ extern int te_fc_sockaddrcmp_rc;
 extern int te_sockaddrcmp(const struct sockaddr *a1, socklen_t a1len,
                           const struct sockaddr *a2, socklen_t a2len);
 
+#include <arpa/inet.h>
+
+/*@ requires te_fc_str(cp);
+    requires \valid(inp);
+    assigns *inp; */
+extern int inet_aton(const char *cp, struct in_addr *inp);
+
 #endif /* !__TE_FC_SOCKADDR_H__ */

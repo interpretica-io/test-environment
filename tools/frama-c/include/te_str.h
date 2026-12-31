@@ -98,4 +98,15 @@ extern char *te_str_concat(const char *first, const char *second);
     ensures \result != 0 ==> *value == \old(*value); */
 extern te_errno te_strtoumax(const char *str, int base, uintmax_t *value);
 
+/** What te_str_is_equal_nospace() compares */
+/*@ axiomatic te_fc_nospace {
+      predicate te_fc_same_nospace{L}(char *str1, char *str2)
+        reads str1[0 ..], str2[0 ..];
+    } */
+
+/*@ requires te_fc_str(str1) && te_fc_str(str2);
+    assigns \nothing;
+    ensures \result <==> te_fc_same_nospace(str1, str2); */
+extern bool te_str_is_equal_nospace(const char *str1, const char *str2);
+
 #endif /* !__TE_FC_TE_STR_H__ */

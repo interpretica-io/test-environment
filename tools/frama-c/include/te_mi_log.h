@@ -108,4 +108,14 @@ extern void te_mi_logger_meas_graph_axis_add(te_mi_logger *logger,
                                              te_mi_meas_type meas_type,
                                              const char *meas_name);
 
+/*@ requires te_fc_str(tool);
+    requires \valid_read(measurements);
+    requires keys == \null || \valid_read(keys);
+    requires comments == \null || \valid_read(comments);
+    assigns \nothing; */
+extern te_errno te_mi_log_meas(const char *tool,
+                               const te_mi_meas *measurements,
+                               const te_mi_log_kvpair *keys,
+                               const te_mi_log_kvpair *comments);
+
 #endif /* !__TE_FC_MI_LOG_H__ */

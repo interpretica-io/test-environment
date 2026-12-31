@@ -89,4 +89,11 @@ extern const tapi_env_if *tapi_env_get_env_if(tapi_env *env,
 extern const cfg_net_node_t *tapi_env_get_if_net_node(
                                                 const tapi_env_if *iface);
 
+/*@ requires \valid(env);
+    requires te_fc_str(name);
+    assigns \nothing;
+    ensures \result == \null ||
+      (\valid_read(\result) && te_fc_result_str(\result->ta)); */
+extern tapi_env_host *tapi_env_get_host(tapi_env *env, const char *name);
+
 #endif /* !__TE_FC_TAPI_ENV_H__ */

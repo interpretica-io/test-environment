@@ -67,5 +67,11 @@
 #include "tapi_cfg_block.h"
 #include "tapi_file.h"
 #include "tapi_mem.h"
+#include "tapi_memcached.h"
+#include "tapi_redis_srv.h"
+#include "tapi_dns_zone_file.h"
+#include "tapi_tad.h"
+#include "tapi_socket.h"
+#include "tapi_sockaddr.h"
 
 #endif /* !__TE_FRAMAC_ALL_H__ */
