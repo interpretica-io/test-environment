@@ -50,12 +50,17 @@ main(int argc, char **argv)
     TEST_STEP("Check that redis-server is running.");
     rc_wait = tapi_redis_srv_wait(app, TE_SEC2MS(15));
 
-    if (rc_wait != 0 && TE_RC_GET_ERROR(rc_wait) != TE_EINPROGRESS)
+    /* Zero means that the process has finished */
+    if (TE_RC_GET_ERROR(rc_wait) != TE_EINPROGRESS)
+    {
+        /*@ assert defect: te_fc_error(rc_wait) != TE_EINPROGRESS; */
         TEST_FAIL("Redis-server is not running");
+    }
 
     TEST_STEP("Stop redis-server on IUT.");
     CHECK_RC(tapi_redis_srv_stop(app));
 
+    /*@ assert objective: te_fc_error(rc_wait) == TE_EINPROGRESS; */
     TEST_SUCCESS;
 
 cleanup:
