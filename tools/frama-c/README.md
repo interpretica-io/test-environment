@@ -108,7 +108,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
 `strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`,
-`trees/kvpair`, `file_chunked` and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
+all of `trees`, `file_chunked` and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp`, `ip4_send_udp`,
 `ip4_send_tcp` and `ip4_send_recv_tcp_msg` from
 `suites/selftest/ts/tad/ipstack`, all of `suites/selftest/ts/tad/atm`,
