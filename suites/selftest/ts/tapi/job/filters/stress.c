@@ -46,6 +46,8 @@
 #define FAKE_NEEDLE \
     CONTEXT NEEDLE_PFX NEEDLE_1 NEEDLE_SEP
 
+/*@ requires te_fc_str(ta) && te_fc_str(filename);
+    assigns te_fc_jump; */
 static void
 make_chunks(const char *ta, const char *filename,
             size_t minlen, size_t maxlen,
@@ -100,6 +102,101 @@ make_chunks(const char *ta, const char *filename,
     CHECK_RC(tapi_file_create_by_spec_ta(ta, filename, body));
 }
 
+/*@ requires te_fc_factory_usable(factory);
+    requires te_fc_str(path);
+    requires \valid(job) && \valid(filter);
+    requires \separated(job, filter, factory, &te_fc_jobs[te_fc_jobs_num]);
+    requires *job == \null;
+    requires te_fc_room(te_fc_jobs_num);
+    assigns *job, *filter, te_fc_jobs_owed, te_fc_jobs_num,
+            te_fc_jobs[te_fc_jobs_num].te_fc_state,
+            te_fc_jobs[te_fc_jobs_num].te_fc_factory;
+    ensures failed: \result != 0 ==>
+      *job == \null && te_fc_jobs_owed == \old(te_fc_jobs_owed);
+    ensures created: \result == 0 ==>
+      *job == &te_fc_jobs[\old(te_fc_jobs_num)] && *filter != \null &&
+      te_fc_jobs_owed == \old(te_fc_jobs_owed) + 1 &&
+      te_fc_jobs[\old(te_fc_jobs_num)].te_fc_state == TE_FC_LIVE &&
+      te_fc_jobs[\old(te_fc_jobs_num)].te_fc_factory == factory; */
+static te_errno
+create_job(tapi_job_factory_t *factory, const char *path, bool lookbehind,
+           unsigned int extract, tapi_job_t **job,
+           tapi_job_channel_t **filter)
+{
+    tapi_job_channel_t *output_channel = NULL;
+
+    return tapi_job_simple_create(factory, &(tapi_job_simple_desc_t){
+                .program = "/usr/bin/sed",
+                .argv = (const char *[]){"sed", "-e", "", "-u", path, NULL},
+                .job_loc = job,
+                .stdout_loc = &output_channel,
+                .filters = TAPI_JOB_SIMPLE_FILTERS(
+                    {.readable = true,
+                     .use_stdout = true,
+                     .re = (lookbehind ?
+                            "(?<=" CONTEXT ")" NEEDLE_RE :
+                            NEEDLE_RE),
+                     .extract = extract,
+                     .filter_var = filter,
+                    }),
+            });
+}
+
+/* What the filter must return for the given group */
+/*@ assigns \nothing;
+    ensures \result == \null || te_fc_str(\result); */
+static const char *
+get_expected(unsigned int extract)
+{
+    switch (extract)
+    {
+        case 0:
+            return NEEDLE;
+        case 1:
+            return NEEDLE_1;
+        case 2:
+            return NEEDLE_2;
+        default:
+            return NULL;
+    }
+}
+
+/*@ requires filter != \null && te_fc_str(expected);
+    requires \valid(buffer) && te_fc_string_init(&buffer->data);
+    assigns *buffer, te_fc_jump;
+    ensures te_fc_string_init(&buffer->data); */
+static void
+check_matches(tapi_job_channel_t *filter, int timeout_ms,
+              const char *expected, size_t num, tapi_job_buffer_t *buffer)
+{
+    size_t i;
+
+    /*@ loop invariant 0 <= i <= num;
+        loop invariant te_fc_string_init(&buffer->data);
+        loop assigns i, *buffer, te_fc_jump;
+        loop variant num - i; */
+    for (i = 0; i < num; i++)
+    {
+        tapi_job_simple_receive(TAPI_JOB_CHANNEL_SET(filter), timeout_ms,
+                                buffer);
+        if (buffer->eos)
+        {
+            /*@ assert defect: buffer->eos; */
+            TEST_VERDICT("Not enough messages");
+        }
+
+        if (strcmp(expected, buffer->data.ptr) != 0)
+        {
+            /*@ assert defect: !te_fc_same_str(expected, buffer->data.ptr); */
+            TEST_VERDICT("The %zu'th  matched string differs "
+                         "from the expected one", i);
+        }
+        /*@ assert objective_match: !buffer->eos &&
+              te_fc_same_str(expected, buffer->data.ptr); */
+    }
+    /*@ assert objective_all: i == num; */
+}
+
 int
 main(int argc, char **argv)
 {
@@ -114,18 +211,12 @@ main(int argc, char **argv)
     bool wait_before_receive;
     bool ascii;
     bool file_created = false;
-    static const char *expected[] = {
-        [0] = NEEDLE,
-        [1] = NEEDLE_1,
-        [2] = NEEDLE_2,
-    };
+    const char *expected;
 
     tapi_job_t *sed_job = NULL;
     tapi_job_channel_t *filter_handle = NULL;
-    tapi_job_channel_t *output_channel = NULL;
 
     tapi_job_status_t status;
-    size_t i;
     te_string rfile = TE_STRING_INIT;
     tapi_job_buffer_t buffer = TAPI_JOB_BUFFER_INIT;
 
@@ -140,6 +231,7 @@ main(int argc, char **argv)
     TEST_GET_BOOL_PARAM(lookbehind);
     TEST_GET_BOOL_PARAM(wait_before_receive);
     TEST_GET_BOOL_PARAM(ascii);
+    CHECK_NOT_NULL(expected = get_expected(extract));
 
     TEST_STEP("Initialize factory");
     CHECK_RC(tapi_job_factory_rpc_create(pco_iut, &factory));
@@ -147,22 +239,12 @@ main(int argc, char **argv)
     TEST_STEP("Create data dumping job");
     tapi_file_make_name(&rfile);
 
-    CHECK_RC(tapi_job_simple_create(factory, &(tapi_job_simple_desc_t){
-                .program = "/usr/bin/sed",
-                .argv = (const char *[]){"sed", "-e", "", "-u",
-                                         rfile.ptr, NULL},
-                .job_loc = &sed_job,
-                .stdout_loc = &output_channel,
-                .filters = TAPI_JOB_SIMPLE_FILTERS(
-                    {.readable = true,
-                     .use_stdout = true,
-                     .re = (lookbehind ?
-                            "(?<=" CONTEXT ")" NEEDLE_RE :
-                            NEEDLE_RE),
-                     .extract = extract,
-                     .filter_var = &filter_handle,
-                    }),
-            }));
+    CHECK_RC(create_job(factory, rfile.ptr, lookbehind, extract,
+                        &sed_job, &filter_handle));
+    /*@ assert created: sed_job != \null && te_fc_job_usable(sed_job) &&
+          sed_job->te_fc_state == TE_FC_LIVE &&
+          sed_job->te_fc_factory == factory &&
+          factory->te_fc_state == TE_FC_LIVE && filter_handle != \null; */
 
     TEST_STEP("Create the data file");
     make_chunks(pco_iut->ta, rfile.ptr, minlen, maxlen, n_false_starts,
@@ -176,31 +258,29 @@ main(int argc, char **argv)
         CHECK_RC(tapi_job_wait(sed_job, -1, &status));
 
     TEST_STEP("Get the matching output");
-    for (i = 0; i < num_matches; i++)
-    {
-        tapi_job_simple_receive(TAPI_JOB_CHANNEL_SET(filter_handle),
-                                wait_before_receive ? 0 : -1,
-                                &buffer);
-        if (buffer.eos)
-            TEST_VERDICT("Not enough messages");
+    check_matches(filter_handle, wait_before_receive ? 0 : -1, expected,
+                  num_matches, &buffer);
 
-        if (strcmp(expected[extract], buffer.data.ptr) != 0)
-        {
-            TEST_VERDICT("The %zu'th  matched string differs "
-                         "from the expected one", i);
-        }
-    }
-
-    tapi_job_simple_receive(TAPI_JOB_CHANNEL_SET(filter_handle), 0, &buffer);
-    if (!buffer.eos)
-        TEST_VERDICT("Too many messages");
-
+    /* The end of the output is certainly there only after the job stops */
     if (!wait_before_receive)
         CHECK_RC(tapi_job_wait(sed_job, -1, &status));
 
-    if (status.type != TAPI_JOB_STATUS_EXITED || status.value != 0)
-        TEST_VERDICT("The script did not terminate correctly");
+    tapi_job_simple_receive(TAPI_JOB_CHANNEL_SET(filter_handle), 0, &buffer);
+    if (!buffer.eos)
+    {
+        /*@ assert defect: !buffer.eos; */
+        TEST_VERDICT("Too many messages");
+    }
 
+    if (status.type != TAPI_JOB_STATUS_EXITED || status.value != 0)
+    {
+        /*@ assert defect: status.type != TAPI_JOB_STATUS_EXITED ||
+              status.value != 0; */
+        TEST_VERDICT("The script did not terminate correctly");
+    }
+
+    /*@ assert objective: buffer.eos &&
+          status.type == TAPI_JOB_STATUS_EXITED && status.value == 0; */
     TEST_SUCCESS;
 
 cleanup:

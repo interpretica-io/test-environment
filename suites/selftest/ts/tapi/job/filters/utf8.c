@@ -25,6 +25,24 @@
 #include "filters_suite.h"
 #include "tapi_file.h"
 
+/*@ assigns \nothing;
+    ensures \result == \null || te_fc_str(\result); */
+static const char *
+get_utf8_spec(unsigned int utf8_len)
+{
+    switch (utf8_len)
+    {
+        case 2:
+            return "[\xC2-\xDF][\x80-\xBF]";
+        case 3:
+            return "[\xE2-\xEC][\xA0-\xBF][\x80-\xBF]";
+        case 4:
+            return "[\xF1-\xF4][\x80-\x8F][\x80-\xBF][\x80-\xBF]";
+        default:
+            return NULL;
+    }
+}
+
 int
 main(int argc, char **argv)
 {
@@ -36,22 +54,13 @@ main(int argc, char **argv)
     unsigned int utf8_len;
     tapi_job_t *dd_job = NULL;
     tapi_job_channel_t *filter_handle = NULL;
-    tapi_job_channel_t *output_channel = NULL;
+    const char *spec;
     size_t pre_len;
     size_t needle_len;
     size_t post_len;
     char *needle = NULL;
 
-    static const char * const utf8_specs[] = {
-        [2] = "[\xC2-\xDF][\x80-\xBF]",
-        [3] = "[\xE2-\xEC][\xA0-\xBF][\x80-\xBF]",
-        [4] = "[\xF1-\xF4][\x80-\x8F][\x80-\xBF][\x80-\xBF]",
-    };
-
-    tapi_job_status_t status;
     te_string rfile = TE_STRING_INIT;
-    te_string dd_if_param = TE_STRING_INIT;
-    te_string dd_bs_param = TE_STRING_INIT;
     te_string matched = TE_STRING_INIT;
     te_string re = TE_STRING_INIT;
 
@@ -63,13 +72,16 @@ main(int argc, char **argv)
     TEST_GET_UINT_PARAM(block_size);
     TEST_GET_UINT_PARAM(utf8_len);
 
+    /*@ admit params: 2 <= utf8_len <= 4 && minlen <= maxlen <= INT_MAX &&
+          utf8_len <= minlen; */
+
     TEST_STEP("Initialize factory");
     CHECK_RC(tapi_job_factory_rpc_create(pco_iut, &factory));
-
 
     TEST_STEP("Create the data file");
 
     tapi_file_make_name(&rfile);
+    CHECK_NOT_NULL(spec = get_utf8_spec(utf8_len));
 
     /*
      * All of the pre block, the needle and the post block must hold
@@ -79,8 +91,8 @@ main(int argc, char **argv)
     needle_len = te_rand_unsigned_div(minlen, maxlen, utf8_len, 0);
     post_len = te_rand_unsigned_div(minlen, maxlen, utf8_len, 0);
 
-    needle = te_make_spec_buf(needle_len, needle_len, NULL,
-                              utf8_specs[utf8_len]);
+    CHECK_NOT_NULL(needle = te_make_spec_buf(needle_len, needle_len, NULL,
+                                             spec));
     te_string_append(&re, "(*UTF)%.*s", (int)needle_len, needle);
 
     CHECK_RC(tapi_file_create_by_spec_ta(
@@ -90,60 +102,40 @@ main(int argc, char **argv)
                          .kind = TAPI_FILE_CHUNK_SPEC_KIND_PATTERN,
                          .minlen = pre_len,
                          .maxlen = pre_len,
-                         .u = {.spec = utf8_specs[utf8_len]},
+                         .u = {.spec = spec},
                      },
                      {
                          .kind = TAPI_FILE_CHUNK_SPEC_KIND_LITERAL,
+                         /* There is no NUL at the end of the needle */
+                         .maxlen = needle_len,
                          .u = {.spec = needle},
                      },
                      {
                          .kind = TAPI_FILE_CHUNK_SPEC_KIND_PATTERN,
                          .minlen = post_len,
                          .maxlen = post_len,
-                         .u = {.spec = utf8_specs[utf8_len]},
+                         .u = {.spec = spec},
                      },
                      {.kind = TAPI_FILE_CHUNK_SPEC_KIND_END}
                  }));
 
     TEST_STEP("Create data dumping job");
 
-    te_string_append(&dd_if_param, "if=%s", rfile.ptr);
-    te_string_append(&dd_bs_param, "bs=%zu", block_size);
-
-    CHECK_RC(tapi_job_simple_create(factory, &(tapi_job_simple_desc_t){
-                .program = "/usr/bin/dd",
-                .argv = (const char *[]){"dd",
-                                         dd_if_param.ptr,
-                                         dd_bs_param.ptr,
-                                         NULL},
-                .job_loc = &dd_job,
-                .stdout_loc = &output_channel,
-                .filters = TAPI_JOB_SIMPLE_FILTERS(
-                    {.readable = true,
-                     .use_stdout = true,
-                     .re = re.ptr,
-                     .extract = 0,
-                     .filter_var = &filter_handle,
-                    }),
-            }));
+    CHECK_RC(filters_create_dd_job(factory, rfile.ptr, block_size, re.ptr,
+                                   &dd_job, &filter_handle));
+    /*@ assert created: dd_job != \null && te_fc_job_usable(dd_job) &&
+          dd_job->te_fc_state == TE_FC_LIVE &&
+          dd_job->te_fc_factory == factory &&
+          factory->te_fc_state == TE_FC_LIVE && filter_handle != \null; */
 
     TEST_STEP("Start the job");
     CHECK_RC(tapi_job_start(dd_job));
 
     TEST_STEP("Get the matching output");
-    CHECK_RC(tapi_job_receive_single(filter_handle, &matched, -1));
+    filters_check_job(dd_job, filter_handle, needle, needle_len, &matched);
 
-    if (!te_compare_bufs(needle, needle_len, 1, matched.ptr, matched.len,
-                         TE_LL_ERROR))
-    {
-        TEST_VERDICT("Invalid matched string");
-    }
-
-    CHECK_RC(tapi_job_wait(dd_job, -1, &status));
-
-    if (status.type != TAPI_JOB_STATUS_EXITED || status.value != 0)
-        TEST_VERDICT("The script did not terminate correctly");
-
+    /*@ assert objective: matched.len == needle_len &&
+          te_fc_same_bytes(needle, needle_len, 1, matched.ptr); */
     TEST_SUCCESS;
 
 cleanup:
@@ -152,8 +144,6 @@ cleanup:
     free(needle);
     te_string_free(&re);
     te_string_free(&matched);
-    te_string_free(&dd_if_param);
-    te_string_free(&dd_bs_param);
     te_string_free(&rfile);
 
     TEST_END;

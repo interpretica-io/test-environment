@@ -41,14 +41,10 @@ main(int argc, char **argv)
     bool binary_needle;
     tapi_job_t *dd_job = NULL;
     tapi_job_channel_t *filter_handle = NULL;
-    tapi_job_channel_t *output_channel = NULL;
     size_t needle_len;
     char *needle = NULL;
 
-    tapi_job_status_t status;
     te_string rfile = TE_STRING_INIT;
-    te_string dd_if_param = TE_STRING_INIT;
-    te_string dd_bs_param = TE_STRING_INIT;
     te_string matched = TE_STRING_INIT;
 
     TEST_START;
@@ -67,33 +63,12 @@ main(int argc, char **argv)
     TEST_STEP("Create data dumping job");
     tapi_file_make_name(&rfile);
 
-    te_string_append(&dd_if_param, "if=%s", rfile.ptr);
-    te_string_append(&dd_bs_param, "bs=%zu", block_size);
-
-    CHECK_RC(tapi_job_simple_create(factory, &(tapi_job_simple_desc_t){
-                .program = "/usr/bin/dd",
-                .argv = (const char *[]){"dd",
-                                         dd_if_param.ptr,
-                                         dd_bs_param.ptr,
-                                         NULL},
-                .job_loc = &dd_job,
-                .stdout_loc = &output_channel,
-                .filters = TAPI_JOB_SIMPLE_FILTERS(
-                    {.readable = true,
-                     .use_stdout = true,
-                     .re = NEEDLE_RE,
-                     .extract = 0,
-                     .filter_var = &filter_handle,
-                    }),
-            }));
-
+    CHECK_RC(filters_create_dd_job(factory, rfile.ptr, block_size, NEEDLE_RE,
+                                   &dd_job, &filter_handle));
     /*@ assert created: dd_job != \null && te_fc_job_usable(dd_job) &&
           dd_job->te_fc_state == TE_FC_LIVE &&
           dd_job->te_fc_factory == factory &&
-          factory->te_fc_state == TE_FC_LIVE; */
-    /*@ assert strings: te_fc_string_init(&rfile) &&
-          te_fc_string_init(&dd_if_param) && te_fc_string_init(&dd_bs_param) &&
-          te_fc_string_init(&matched) && matched.ptr == \null; */
+          factory->te_fc_state == TE_FC_LIVE && filter_handle != \null; */
 
     TEST_STEP("Create the data file");
     CHECK_NOT_NULL(needle = te_make_spec_buf(minlen, maxlen, &needle_len,
@@ -125,40 +100,14 @@ main(int argc, char **argv)
                      {.kind = TAPI_FILE_CHUNK_SPEC_KIND_END}
                  }));
 
-    /*@ assert kept: dd_job != \null && te_fc_job_usable(dd_job) &&
-          dd_job->te_fc_state == TE_FC_LIVE &&
-          dd_job->te_fc_factory == factory &&
-          factory->te_fc_state == TE_FC_LIVE; */
-    /*@ assert strings_kept: te_fc_string_init(&rfile) &&
-          te_fc_string_init(&dd_if_param) && te_fc_string_init(&dd_bs_param) &&
-          te_fc_string_init(&matched) && matched.ptr == \null; */
-
     TEST_STEP("Start the job");
     CHECK_RC(tapi_job_start(dd_job));
 
     TEST_STEP("Get the matching output");
-    CHECK_RC(tapi_job_receive_single(filter_handle, &matched, -1));
-
-    if (!te_compare_bufs(needle, needle_len, 1, matched.ptr, matched.len,
-                         TE_LL_ERROR))
-    {
-        /*@ assert defect: matched.len != needle_len ||
-              !te_fc_same_bytes(needle, needle_len, 1, matched.ptr); */
-        TEST_VERDICT("Invalid matched string");
-    }
-
-    CHECK_RC(tapi_job_wait(dd_job, -1, &status));
-
-    if (status.type != TAPI_JOB_STATUS_EXITED || status.value != 0)
-    {
-        /*@ assert defect: status.type != TAPI_JOB_STATUS_EXITED ||
-              status.value != 0; */
-        TEST_VERDICT("The script did not terminate correctly");
-    }
+    filters_check_job(dd_job, filter_handle, needle, needle_len, &matched);
 
     /*@ assert objective: matched.len == needle_len &&
-          te_fc_same_bytes(needle, needle_len, 1, matched.ptr) &&
-          status.type == TAPI_JOB_STATUS_EXITED && status.value == 0; */
+          te_fc_same_bytes(needle, needle_len, 1, matched.ptr); */
     TEST_SUCCESS;
 
 cleanup:
@@ -166,8 +115,6 @@ cleanup:
     tapi_job_factory_destroy(factory);
     free(needle);
     te_string_free(&matched);
-    te_string_free(&dd_if_param);
-    te_string_free(&dd_bs_param);
     te_string_free(&rfile);
 
     TEST_END;

@@ -255,4 +255,12 @@ extern void te_string_add_centered(te_string *str, const char *src,
     ensures \result == \null || te_fc_result_str(\result); */
 extern char *raw2string(const uint8_t *data, size_t size);
 
+/*@ requires initialised: te_fc_string_init(str);
+    requires te_fc_str(arg);
+    assigns str->ptr, str->size, str->len;
+    ensures te_fc_string_set(str);
+    ensures \result == 0; */
+extern te_errno te_string_append_shell_arg_as_is(te_string *str,
+                                                 const char *arg);
+
 #endif /* !__TE_FC_STRING_H__ */

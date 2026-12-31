@@ -23,6 +23,7 @@
 #include "te_sleep.h"
 #include "te_vector.h"
 #include "te_alloc.h"
+#include "te_rand.h"
 #include "te_bufs.h"
 #include "te_string.h"
 #include "te_str.h"

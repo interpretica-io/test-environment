@@ -107,7 +107,7 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
-`strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`
+`strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`,
 `trees/kvpair` and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
 `suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp`, `ip4_send_udp`,
 `ip4_send_tcp` and `ip4_send_recv_tcp_msg` from
@@ -117,8 +117,8 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `suites/selftest/ts/tad/common`, `memcached` and `redis_srv` from
 `suites/selftest/ts/tapi/tool`, `zone_file` from
 `suites/selftest/ts/tapi/dns`, `conf_change`, `http_get` and `ssl` from
-`suites/selftest/ts/apps/nginx`, and `cfg_basic_operations` from
-`suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
+`suites/selftest/ts/apps/nginx`, and `cfg_basic_operations` and
+all of `filters` from `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
 `tc_invalidate_all` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub`, `tc_actualize_root`,
@@ -134,10 +134,8 @@ proved in minutes, but not in an hour with `-t`.
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
 
-`suites/selftest/ts/tapi/job/filters/binary.c` is annotated, but not proved:
-its objective and verdicts are, but not that everything is released right on
-every way to the cleanup: from three to eight goals of 94 time out. It takes
-from half an hour to more than an hour.
+`single_filter` and `stress` from `filters` take from five to ten minutes:
+several goals of the cleanup are proved way by way.
 
 Functions in headers of these suites, like `set_checksum` in `ipstack_ts.h`,
 `open_tcp_connection` and `check_socket_data` in `ipstack_tcp.h`, are proved
@@ -165,6 +163,7 @@ to five, the others take a minute or two.
 | `te_sockaddr.h` | addresses: from a string, comparison, printing |
 | `te_mi_log.h` | MI measurements |
 | `te_string.h`, `te_str.h`, `te_kvpair.h`, `te_vector.h`, `te_bufs.h`, `te_alloc.h`, `tapi_mem.h` | strings, pairs, vectors, buffers, memory |
+| `te_rand.h` | random numbers with the given divisor |
 | `te_tree.h` | trees, with functions called back for nodes |
 | `te_expand.h` | parameters in strings, from key-value pairs |
 | `te_timer.h` | timers |
