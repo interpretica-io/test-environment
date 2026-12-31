@@ -72,4 +72,46 @@ extern void te_vec_reset(te_vec *vec);
     ensures vec->data.len == 0; */
 extern void te_vec_free(te_vec *vec);
 
+/*
+ * What is in a vector is not modelled, but an element of a vector of strings
+ * is a string or NULL.
+ */
+/*@ requires \valid_read(vec);
+    requires vec->element_size == sizeof(char *);
+    requires in_range: (index + 1) * sizeof(char *) <= vec->data.len;
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_fc_vec_get_str(const te_vec *vec, size_t index);
+
+#undef TE_VEC_GET
+#define TE_VEC_GET(type_, te_vec_, index_) \
+    (*_Generic((type_ *)NULL,                                           \
+               char **: (type_ []){                                     \
+                    (type_)te_fc_vec_get_str(te_vec_, index_)},         \
+               const char **: (type_ []){                               \
+                    (type_)te_fc_vec_get_str(te_vec_, index_)},         \
+               default: (type_ *)te_vec_get_safe(te_vec_, index_,       \
+                                                 sizeof(type_))))
+
+/* How many strings there are is not promised, there is a test of it */
+/*@ requires str == \null || te_fc_str(str);
+    requires \valid(strvec);
+    requires strvec->element_size == sizeof(char *);
+    assigns strvec->data.ptr, strvec->data.size, strvec->data.len;
+    ensures \result >= 0; */
+extern te_errno te_vec_split_string(const char *str, te_vec *strvec, char sep,
+                                    bool empty_is_none);
+
+/** What te_vec_find_str() returned last */
+extern bool te_fc_vec_found;
+
+/*@ requires \valid_read(vec);
+    requires vec->element_size == sizeof(char *);
+    requires str == \null || te_fc_str(str);
+    requires index == \null || \valid(index);
+    assigns te_fc_vec_found, *index;
+    ensures \result == te_fc_vec_found; */
+extern bool te_vec_find_str(const te_vec *vec, const char *str,
+                            unsigned int *index);
+
 #endif /* !__TE_FC_VECTOR_H__ */
