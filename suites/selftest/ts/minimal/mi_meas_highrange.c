@@ -39,9 +39,12 @@ main(int argc, char **argv)
     CHECK_RC(te_mi_logger_meas_create("High range", &logger));
 
     TEST_STEP("Add measurements");
+    /*@ loop invariant 0 <= i <= n_values;
+        loop assigns i, errno;
+        loop variant n_values - i; */
     for (i = 0; i < n_values; i++)
     {
-        double v = exp(i - n_values / 2);
+        double v = exp((double)i - n_values / 2);
         te_mi_logger_add_meas(logger, NULL, TE_MI_MEAS_PPS, "Positive",
                               TE_MI_MEAS_AGGR_SINGLE,
                               v, TE_MI_MEAS_MULTIPLIER_PLAIN);
