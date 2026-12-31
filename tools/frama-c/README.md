@@ -105,13 +105,13 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
-`strpbrk_balanced`, `units`, `uri`, `vector`,
-`vector_search` and all of `timer` from
-`suites/selftest/ts/tools`, `poll_null_csaps`, `poll_zero_csaps` and
-`poll_invalid_only` from `suites/selftest/ts/tad/common`, and
-`cfg_basic_operations` from `suites/selftest/ts/tapi/job`, and `tc_register`,
-`tc_operation_get`, `tc_operation_add_get`, `tc_operation_del`,
-`tc_operation_find`, `tc_invalidate_all` and `tc_actualize_unregistered` from
+`strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`
+and all of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
+`poll_zero_csaps` and `poll_invalid_only` from
+`suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
+`suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
+`tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
+`tc_invalidate_all` and `tc_actualize_unregistered` from
 `suites/selftest/ts/tapi/cache`. `tc_actualize_sub` from there needs `-t`.
 `compound_list` and `compound_override` from `suites/selftest/ts/minimal`,
 `base64`, `netaddr` and `str_compare_versions` from `suites/selftest/ts/tools`
@@ -186,6 +186,10 @@ find such a promise: a verdict cannot be reached because of it.
   they are kept at `cleanup` is admitted. In `compare_bufs` it is admitted
   that two buffers in the heap do not overlap. There is no other use of `admit`
   besides parameters.
+- A destructor of elements of vectors and rings is not known to the mocks. If
+  it changes something, define `TE_FC_VEC_DESTROY()` in the test, see
+  `vector_mem` and `rings`. Without it a proof is wrong. Most often `-s`
+  finds it: some verdicts are out of reach then.
 - In a large test provers do not see that a literal is a string. Call
   `//@ ghost te_fc_literal(name, length);` before it is used: it is proved in
   the self-test and not trusted. Ask for `te_fc_str()` rather than for
