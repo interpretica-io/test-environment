@@ -26,8 +26,10 @@
  * If it changes something, define TE_FC_CB_ASSIGNS before the header is
  * included: a proof is wrong otherwise.
  */
-#ifndef TE_FC_CB_ASSIGNS
-#define TE_FC_CB_ASSIGNS \nothing
+#ifdef TE_FC_CB_ASSIGNS
+#define TE_FC_RING_MORE_ , TE_FC_CB_ASSIGNS
+#else
+#define TE_FC_RING_MORE_
 #endif
 
 /* What is in a ring and how many elements there are is not promised */
@@ -36,8 +38,7 @@
     requires \valid_read(element);
     requires same_type: ring->data.element_size == sizeof(*element);
     assigns ring->ring_size, ring->rptr, ring->fill, ring->data.data.ptr,
-      ring->data.data.size, ring->data.data.len,
-      TE_FC_CB_ASSIGNS;
+      ring->data.data.size, ring->data.data.len TE_FC_RING_MORE_;
     ensures \result >= 0; */
 extern te_errno te_fc_ring_put_uint(te_ring *ring,
                                     const unsigned int *element);
@@ -46,8 +47,7 @@ extern te_errno te_fc_ring_put_uint(te_ring *ring,
     requires \valid_read(element);
     requires same_type: ring->data.element_size == sizeof(*element);
     assigns ring->ring_size, ring->rptr, ring->fill, ring->data.data.ptr,
-      ring->data.data.size, ring->data.data.len,
-      TE_FC_CB_ASSIGNS;
+      ring->data.data.size, ring->data.data.len TE_FC_RING_MORE_;
     ensures \result >= 0; */
 extern te_errno te_fc_ring_put_int(te_ring *ring, const int *element);
 
@@ -62,8 +62,7 @@ extern te_errno te_fc_ring_put_int(te_ring *ring, const int *element);
 /*@ requires \valid(ring);
     requires null: element == \null;
     assigns ring->ring_size, ring->rptr, ring->fill, ring->data.data.ptr,
-      ring->data.data.size, ring->data.data.len,
-      TE_FC_CB_ASSIGNS;
+      ring->data.data.size, ring->data.data.len TE_FC_RING_MORE_;
     ensures \result >= 0; */
 extern te_errno te_fc_ring_drop(te_ring *ring, void *element);
 
@@ -116,16 +115,14 @@ extern size_t te_fc_ring_put_many_ptr(te_ring *ring, size_t count,
       ring->data.element_size == dest->element_size;
     assigns ring->ring_size, ring->rptr, ring->fill, ring->data.data.ptr,
       ring->data.data.size, ring->data.data.len,
-      dest->data.ptr, dest->data.size, dest->data.len,
-      TE_FC_CB_ASSIGNS; */
+      dest->data.ptr, dest->data.size, dest->data.len TE_FC_RING_MORE_; */
 extern size_t te_fc_ring_get_many(te_ring *ring, size_t count,
                                   te_vec *dest);
 
 /*@ requires \valid(ring);
     requires null: dest == \null;
     assigns ring->ring_size, ring->rptr, ring->fill, ring->data.data.ptr,
-      ring->data.data.size, ring->data.data.len,
-      TE_FC_CB_ASSIGNS; */
+      ring->data.data.size, ring->data.data.len TE_FC_RING_MORE_; */
 extern size_t te_fc_ring_drop_many(te_ring *ring, size_t count,
                                    void *dest);
 
@@ -136,14 +133,12 @@ extern size_t te_fc_ring_drop_many(te_ring *ring, size_t count,
 
 /*@ requires \valid(ring);
     assigns ring->ring_size, ring->rptr, ring->fill, ring->data.data.ptr,
-      ring->data.data.size, ring->data.data.len,
-      TE_FC_CB_ASSIGNS; */
+      ring->data.data.size, ring->data.data.len TE_FC_RING_MORE_; */
 extern void te_ring_resize(te_ring *ring, size_t new_ring_size);
 
 /*@ requires \valid(ring);
     assigns ring->ring_size, ring->rptr, ring->fill, ring->data.data.ptr,
-      ring->data.data.size, ring->data.data.len,
-      TE_FC_CB_ASSIGNS; */
+      ring->data.data.size, ring->data.data.len TE_FC_RING_MORE_; */
 extern void te_ring_free(te_ring *ring);
 
 #endif /* !__TE_FC_RING_H__ */
