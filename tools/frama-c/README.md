@@ -100,7 +100,8 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `set_restore`, `partial_restore`, `dcbx`, `ets`, `key`, `pfc`, `phy`,
 `process`, `process_group`, `process_output`, `process_ping`, `loop`, `uname`,
 `num_jobs`, `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon`,
-`ta_conf_demo` from `suites/selftest/ts/cs`, `multi_line_indent` from
+`ta_conf_demo`, `loadavg`, `ts_subtree` from `suites/selftest/ts/cs`,
+`multi_line_indent`, `env_by_name`, `loggertest` from
 `suites/selftest/ts/minimal`, `test_exact`, `test_new` and `test_subset` from
 `suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
@@ -108,7 +109,8 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`
 and all of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
 `poll_zero_csaps` and `poll_invalid_only` from
-`suites/selftest/ts/tad/common`, and `cfg_basic_operations` from
+`suites/selftest/ts/tad/common`, `conf_change`, `http_get` and `ssl` from
+`suites/selftest/ts/apps/nginx`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
 `tc_invalidate_all` and `tc_actualize_unregistered` from
@@ -181,7 +183,8 @@ are `process_autorestart` from `suites/selftest/ts/cs`, `default_args`,
 `test_intersect`, `test_mixed`, `test_override` and `test_superset` from
 `suites/selftest/ts/trc/distributed`, `epilogue` from
 `suites/selftest/ts/tapi/job`, and prologues of `tapi/cache`, `tapi/dns`,
-`tapi/tool`, `tad` and `rpc/server`.
+`tapi/tool`, `tad` and `rpc/server`. `start` and `prefix` from
+`suites/selftest/ts/apps/nginx` only check that commands do not fail.
 
 Mind that `process_autorestart` passes even if nothing is restarted.
 

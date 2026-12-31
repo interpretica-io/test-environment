@@ -27,6 +27,15 @@
 #include "tapi_test.h"
 #include "te_str.h"
 
+/* How many agents were checked, for proofs only */
+//@ ghost int te_fc_checked;
+#define TE_FC_CB_ASSIGNS te_fc_checked, te_fc_jump
+#define TE_FC_CB_INVARIANT te_fc_checked == te_fc_calls_
+
+/*@ requires te_fc_str(ta);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures \result == 0 ==> te_fc_checked == \old(te_fc_checked) + 1; */
 static te_errno
 ta_size_fmt_check(const char *ta, void *cookie)
 {
@@ -53,6 +62,7 @@ ta_size_fmt_check(const char *ta, void *cookie)
 
     free(value);
 
+    //@ ghost te_fc_checked++;
     return 0;
 }
 
@@ -60,11 +70,13 @@ int
 main(int argc, char **argv)
 {
     TEST_START;
+    //@ ghost te_fc_checked = 0;
 
     TEST_STEP("Check %%z formatting in messages produced by Test Agents");
 
     CHECK_RC(rcf_foreach_ta(ta_size_fmt_check, NULL));
 
+    /*@ assert objective: te_fc_checked == te_fc_ta_total; */
     TEST_SUCCESS;
 
 cleanup:
