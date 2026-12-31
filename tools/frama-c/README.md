@@ -107,9 +107,11 @@ So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
 `expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
 `kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
 `strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`
-and all of `timer` from `suites/selftest/ts/tools`, `poll_null_csaps`,
-`poll_zero_csaps` and `poll_invalid_only` from
-`suites/selftest/ts/tad/common`, `conf_change`, `http_get` and `ssl` from
+and all of `timer` from `suites/selftest/ts/tools`, `poll_one`,
+`poll_null_csaps`, `poll_zero_csaps` and `poll_invalid_only` from
+`suites/selftest/ts/tad/common`, `memcached` and `redis_srv` from
+`suites/selftest/ts/tapi/tool`, `zone_file` from
+`suites/selftest/ts/tapi/dns`, `conf_change`, `http_get` and `ssl` from
 `suites/selftest/ts/apps/nginx`, and `cfg_basic_operations` from
 `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
 `tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
@@ -177,11 +179,11 @@ Demos and prologues give no verdicts, so there is no objective to prove. They
 are proved without `-v`: they do not break contracts of the functions they
 call and have no undefined behaviour, but no more is known about them. These
 are `process_autorestart` from `suites/selftest/ts/cs`, `default_args`,
-`env`, `helloworld` and `verdict` from `suites/selftest/ts/minimal`,
+`env`, `artifact`, `helloworld` and `verdict` from `suites/selftest/ts/minimal`,
 `helloworld` from `suites/selftest/ts/expansion`, `steps` from
 `suites/selftest/ts/tools`, `test_inner`, `test_in_new_pkg`,
 `test_intersect`, `test_mixed`, `test_override` and `test_superset` from
-`suites/selftest/ts/trc/distributed`, `epilogue` from
+`suites/selftest/ts/trc/distributed`, `prologue` and `epilogue` from
 `suites/selftest/ts/tapi/job`, and prologues of `tapi/cache`, `tapi/dns`,
 `tapi/tool`, `tad` and `rpc/server`. `start` and `prefix` from
 `suites/selftest/ts/apps/nginx` only check that commands do not fail.
