@@ -36,6 +36,7 @@
 #include "conf_api.h"
 #include "conf_oid.h"
 #include "tapi_cfg.h"
+#include "tapi_cfg_key.h"
 #include "tapi_cfg_net.h"
 #include "te_sockaddr.h"
 #include "tapi_cache.h"
