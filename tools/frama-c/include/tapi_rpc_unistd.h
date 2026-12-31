@@ -306,4 +306,35 @@ extern int rpc_pwrite(rcf_rpc_server *rpcs, int fd, const void *buf,
 extern int rpc_uname(rcf_rpc_server *rpcs, struct utsname *buf);
 #define rpc_uname(args_...) TE_FC_CALL(rpc_uname(args_))
 
+/* Memory of the agent. It is not checked that it is freed */
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures checked: \old(te_fc_rpcs_strict(rpcs)) && te_fc_jump == 0 ==>
+      \result != RPC_NULL;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern rpc_ptr rpc_malloc_misaligned(rcf_rpc_server *rpcs, size_t alignment,
+                                     size_t size, size_t offset);
+#define rpc_malloc_misaligned(args_...) TE_FC_CALL(rpc_malloc_misaligned(args_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern uint64_t rpc_get_addr_by_id(rcf_rpc_server *rpcs, rpc_ptr id);
+#define rpc_get_addr_by_id(args_...) TE_FC_CALL(rpc_get_addr_by_id(args_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    requires \valid(ptr);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump, *ptr;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern int rpc_posix_memalign(rcf_rpc_server *rpcs, rpc_ptr *ptr,
+                              size_t alignment, size_t size);
+#define rpc_posix_memalign(args_...) TE_FC_CALL(rpc_posix_memalign(args_))
+
+/*@ requires not_released: te_fc_rpcs_live(rpcs);
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    ensures te_fc_rpcs_strict(rpcs); */
+extern void rpc_free(rcf_rpc_server *rpcs, rpc_ptr buf);
+#define rpc_free(args_...) TE_FC_CALL_VOID(rpc_free(args_))
+
 #endif /* !__TE_FC_TAPI_RPC_UNISTD_H__ */
