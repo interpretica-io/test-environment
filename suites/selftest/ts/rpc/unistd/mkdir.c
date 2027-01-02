@@ -53,7 +53,8 @@ create_files(size_t nfiles, rcf_rpc_server *rpcs, const char *path)
 /*@ requires te_fc_rpcs_live(rpcs) && te_fc_rpcs_strict(rpcs);
     requires te_fc_str(path);
     terminates \false;
-    assigns te_fc_jump, rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump;
+    assigns te_fc_jump, te_fc_dir_left, rpcs->_errno, rpcs->err_jump,
+            rpcs->iut_err_jump;
     ensures te_fc_rpcs_strict(rpcs); */
 static inline int
 remove_files(rcf_rpc_server *rpcs, const char *path)
@@ -67,7 +68,8 @@ remove_files(rcf_rpc_server *rpcs, const char *path)
 
     /*@ loop invariant te_fc_rpcs_strict(rpcs);
         loop assigns dent, te_fc_jump, rpcs->_errno, rpcs->err_jump,
-                     rpcs->iut_err_jump; */
+                     rpcs->iut_err_jump, te_fc_dir_left;
+        loop variant te_fc_dir_left; */
     while (true)
     {
         dent = rpc_readdir(rpcs, dirp);
