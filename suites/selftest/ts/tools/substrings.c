@@ -26,55 +26,106 @@
 #include "te_rand.h"
 #include "te_bufs.h"
 
+/** The greatest possible number of replacements */
+#define MAX_REPL 64
+
+//@ ghost int te_fc_checked;
+
+/*@ requires te_fc_string(dst) && te_fc_str(base) && te_fc_str(chunk);
+    assigns dst->ptr, dst->size, dst->len;
+    ensures te_fc_string_set(dst) &&
+      \valid_read(dst->ptr + (0 .. dst->len)); */
 static void
 build_source_string(te_string *dst, const char *base, const char *chunk,
                     unsigned int n_repl)
 {
     te_string_append(dst, "%s", base);
-    while (n_repl-- > 0)
+    /*@ loop invariant te_fc_string_set(dst) &&
+          \valid_read(dst->ptr + (0 .. dst->len));
+        loop assigns n_repl, dst->ptr, dst->size, dst->len;
+        loop variant n_repl; */
+    for (; n_repl > 0; n_repl--)
     {
         te_string_append(dst, "%s", chunk);
         te_string_append(dst, "%s", base);
     }
 }
 
+/*@ requires te_fc_str(base) && te_fc_str(search);
+    requires n_repl <= MAX_REPL;
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 find_substrings(const char *base, const char *search, unsigned int n_repl)
 {
     te_string str = TE_STRING_INIT;
     te_substring_t substr = TE_SUBSTRING_INIT(&str);
+    int left;
 
     build_source_string(&str, base, search, n_repl);
 
-    do {
+    /*@ loop invariant te_fc_jump == 0;
+        loop invariant te_fc_substring(&substr);
+        loop assigns left, substr.start, substr.len, te_fc_jump,
+          te_fc_substring_res;
+        loop variant left; */
+    for (left = (int)n_repl; left >= 0; left--)
+    {
         if (!te_substring_is_valid(&substr))
+        {
+            /*@ assert defect: te_fc_substring_res == 0; */
             TEST_VERDICT("The substring is not valid in the middle of search");
+        }
 
         te_substring_advance(&substr);
         if (!te_substring_is_valid(&substr))
+        {
+            /*@ assert defect: te_fc_substring_res == 0; */
             TEST_VERDICT("The substring is not valid in the middle of search");
+        }
 
-        if (te_substring_find(&substr, search) != (n_repl != 0))
+        if (te_substring_find(&substr, search) != (left != 0))
+        {
+            /*@ assert defect: !(te_fc_substring_res != 0 <==> left != 0); */
             TEST_VERDICT("Unexpected result of finding a substring");
-        if (!!te_substring_compare_str(&substr, search) != (n_repl == 0))
+        }
+        if (!!te_substring_compare_str(&substr, search) != (left == 0))
+        {
+            /*@ assert defect: !(te_fc_substring_res != 0 <==> left == 0); */
             TEST_VERDICT("The found substring is not as expected");
+        }
         if (te_substring_compare(&substr, &substr) != 0)
+        {
+            /*@ assert defect: te_fc_substring_res != 0; */
             TEST_VERDICT("A substring is not equal to itself");
-    } while(n_repl-- > 0);
+        }
+    }
 
     if (te_substring_is_valid(&substr))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("The substring is still valid after the test");
+    }
 
     te_string_free(&str);
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_str(base) && te_fc_str(chunk) && te_fc_str(repl);
+    requires 0 < n_repl <= MAX_REPL;
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res, te_fc_same_iovecs;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 replace_substrings(char *base, char *chunk,
                    char *repl, unsigned int n_repl,
                    bool repl_all)
 {
     te_string str = TE_STRING_INIT;
-    struct iovec exp_vec[1 + 2 * n_repl];
+    struct iovec exp_vec[1 + 2 * MAX_REPL];
     unsigned int i;
     size_t repl_len = strlen(repl);
     size_t chunk_len = strlen(chunk);
@@ -83,6 +134,20 @@ replace_substrings(char *base, char *chunk,
     exp_vec[0].iov_base = base;
     exp_vec[0].iov_len = strlen(base);
 
+    /*@ loop invariant 0 <= i <= n_repl;
+        loop invariant exp_vec[0].iov_base == base &&
+          exp_vec[0].iov_len == strlen(base);
+        loop invariant exp_vec[2 * i].iov_base == base &&
+          exp_vec[2 * i].iov_len == strlen(base);
+        loop invariant \forall integer v; 0 <= v < 1 + 2 * i ==>
+          (exp_vec[v].iov_base == base &&
+           exp_vec[v].iov_len == strlen(base)) ||
+          (exp_vec[v].iov_base == repl &&
+           exp_vec[v].iov_len == strlen(repl)) ||
+          (exp_vec[v].iov_base == chunk &&
+           exp_vec[v].iov_len == strlen(chunk));
+        loop assigns i, exp_vec[0 .. 2 * MAX_REPL];
+        loop variant n_repl - i; */
     for (i = 0; i < n_repl; i++)
     {
         if (i == 0 || repl_all)
@@ -105,14 +170,18 @@ replace_substrings(char *base, char *chunk,
 
         if (performed != n_repl)
         {
-            TEST_VERDICT("Number of actual replacements"
+            /*@ assert defect: performed != n_repl; */
+            TEST_VERDICT("Number of actual replacements "
                          "differ from the expected");
         }
     }
     else
     {
         if (!te_string_replace_substring(&str, repl, chunk))
+        {
+            /*@ assert defect: te_fc_substring_res == 0; */
             TEST_VERDICT("The replacement is reported not to happen");
+        }
     }
     if (!te_compare_iovecs(1 + 2 * n_repl, exp_vec,
                            1, (const struct iovec[1]){
@@ -120,11 +189,20 @@ replace_substrings(char *base, char *chunk,
                                 .iov_len = str.len + 1,
                                }
                            }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Improper replacement");
+    }
 
     te_string_free(&str);
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_str(base) && te_fc_str(chunk) && te_fc_str(rep);
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 replace_none(const char *base, const char *chunk, const char *rep)
 {
@@ -133,20 +211,38 @@ replace_none(const char *base, const char *chunk, const char *rep)
     te_string_append(&str, "%s", base);
 
     if (te_string_replace_substring(&str, rep, chunk))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Replacement is reported to happen");
+    }
 
     if (strcmp(str.ptr, base) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(str.ptr, base); */
         TEST_VERDICT("Unexpected substring replacement");
+    }
 
     if (te_string_replace_all_substrings(&str, rep, chunk) != 0)
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Replacements are reported to happen");
+    }
 
     if (strcmp(str.ptr, base) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(str.ptr, base); */
         TEST_VERDICT("Unexpected substring replacement");
+    }
 
     te_string_free(&str);
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_str(base) && te_fc_str(chunk) && te_fc_str(rep);
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res, te_fc_same_iovecs;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 modify_substring(char *base, char *chunk, char *rep)
 {
@@ -159,16 +255,28 @@ modify_substring(char *base, char *chunk, char *rep)
 
     build_source_string(&str, base, chunk, 1);
     if (!te_substring_find(&substr, chunk))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("A segment is not found");
+    }
     if (substr.start != base_len)
+    {
+        /*@ assert defect: substr.start != base_len; */
         TEST_VERDICT("A segment is found at unexpected position");
+    }
     if (substr.len != chunk_len)
+    {
+        /*@ assert defect: substr.len != chunk_len; */
         TEST_VERDICT("Unexpected length of the found segment");
+    }
 
     rep_len = te_substring_modify(&substr, TE_SUBSTRING_MOD_OP_PREPEND,
                                   "%s", rep);
     if (rep_len != exp_rep_len)
+    {
+        /*@ assert defect: rep_len != exp_rep_len; */
         TEST_VERDICT("Unexpected replacement length");
+    }
     if (!te_compare_iovecs(4, (const struct iovec[4]){
                 {.iov_base = base, .iov_len = base_len},
                 {.iov_base = rep, .iov_len = exp_rep_len},
@@ -178,11 +286,17 @@ modify_substring(char *base, char *chunk, char *rep)
             (const struct iovec[1]){
                 {.iov_base = str.ptr, .iov_len = str.len + 1}
             }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Invalid string content after prepending");
+    }
     rep_len = te_substring_modify(&substr, TE_SUBSTRING_MOD_OP_APPEND,
                                   "%s", rep);
     if (rep_len != exp_rep_len)
+    {
+        /*@ assert defect: rep_len != exp_rep_len; */
         TEST_VERDICT("Unexpected replacement length");
+    }
     if (!te_compare_iovecs(5, (const struct iovec[5]){
                 {.iov_base = base, .iov_len = base_len},
                 {.iov_base = rep, .iov_len = exp_rep_len},
@@ -193,12 +307,18 @@ modify_substring(char *base, char *chunk, char *rep)
             1, (const struct iovec[1]){
                 {.iov_base = str.ptr, .iov_len = str.len + 1}
             }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Invalid string content after appending");
+    }
 
     rep_len = te_substring_modify(&substr, TE_SUBSTRING_MOD_OP_REPLACE,
                                   "%s", rep);
     if (rep_len != exp_rep_len)
+    {
+        /*@ assert defect: rep_len != exp_rep_len; */
         TEST_VERDICT("Unexpected replacement length");
+    }
     if (!te_compare_iovecs(3, (const struct iovec[3]){
                 {.iov_base = base, .iov_len = base_len},
                 {.iov_base = rep, .iov_len = exp_rep_len},
@@ -206,16 +326,31 @@ modify_substring(char *base, char *chunk, char *rep)
             1, (const struct iovec[1]){
                 {.iov_base = str.ptr, .iov_len = str.len + 1}
             }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Invalid string content after replacement");
+    }
 
     if (substr.start != base_len)
+    {
+        /*@ assert defect: substr.start != base_len; */
         TEST_VERDICT("Substring has moved unexpectedly");
+    }
     if (substr.len != exp_rep_len)
+    {
+        /*@ assert defect: substr.len != exp_rep_len; */
         TEST_VERDICT("Unexpected length of the substring after replacement");
+    }
 
     te_string_free(&str);
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_str(base) && te_fc_str(chunk) && te_fc_str(rep);
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res, te_fc_same_iovecs;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 copy_substring(char *base, char *chunk, char *rep)
 {
@@ -226,6 +361,7 @@ copy_substring(char *base, char *chunk, char *rep)
     size_t base_len = strlen(base);
     size_t chunk_len = strlen(chunk);
     size_t rep_len = strlen(rep);
+    bool same;
 
     te_string_append(&str1, "%s%s", base, chunk);
     te_string_append(&str2, "%s%s", base, rep);
@@ -235,7 +371,10 @@ copy_substring(char *base, char *chunk, char *rep)
     substr2.len = rep_len;
 
     if (!te_substring_copy(&substr1, &substr2, TE_SUBSTRING_MOD_OP_PREPEND))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("Reported no copying");
+    }
     if (!te_compare_iovecs(3, (const struct iovec[3]){
                 {.iov_base = base, .iov_len = base_len},
                 {.iov_base = rep, .iov_len = rep_len},
@@ -244,10 +383,16 @@ copy_substring(char *base, char *chunk, char *rep)
             1, (const struct iovec[1]){
                 {.iov_base = str1.ptr, .iov_len = str1.len + 1}
             }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Invalid string content after prepending");
+    }
 
     if (!te_substring_copy(&substr1, &substr2, TE_SUBSTRING_MOD_OP_APPEND))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("Reported no copying");
+    }
     if (!te_compare_iovecs(4, (const struct iovec[4]){
                 {.iov_base = base, .iov_len = base_len},
                 {.iov_base = rep, .iov_len = rep_len},
@@ -257,32 +402,57 @@ copy_substring(char *base, char *chunk, char *rep)
             1, (const struct iovec[1]){
                 {.iov_base = str1.ptr, .iov_len = str1.len + 1}
             }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Invalid string content after appending");
+    }
 
     if (!te_substring_copy(&substr1, &substr2, TE_SUBSTRING_MOD_OP_REPLACE))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("Reported no copying");
+    }
     if (!te_compare_iovecs(2, (const struct iovec[2]){
                 {.iov_base = base, .iov_len = base_len},
                 {.iov_base = rep, .iov_len = rep_len + 1}},
             1, (const struct iovec[1]){
                 {.iov_base = str1.ptr, .iov_len = str1.len + 1}
             }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Invalid string content after replacement");
+    }
 
     if (te_substring_compare(&substr1, &substr2) != 0)
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Substrings differ after copying");
+    }
 
     te_substring_invalidate(&substr2);
     if (!te_substring_copy(&substr1, &substr2, TE_SUBSTRING_MOD_OP_REPLACE))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("Reported no copying");
-    if (!te_compare_bufs(base, base_len + 1, 1,
-                         str1.ptr, str1.len + 1, TE_LL_RING))
+    }
+    same = te_compare_bufs(base, base_len + 1, 1,
+                           str1.ptr, str1.len + 1, TE_LL_RING);
+    if (!same)
+    {
+        /*@ assert defect: !same; */
         TEST_VERDICT("Invalid string content after deletion");
+    }
 
     te_string_free(&str1);
     te_string_free(&str2);
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires 0 < min_len <= max_len < 65536;
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_spans(unsigned int min_len, unsigned int max_len)
 {
@@ -300,54 +470,108 @@ check_spans(unsigned int min_len, unsigned int max_len)
     char next_ch;
     size_t skip_cnt;
 
+    CHECK_NOT_NULL(digits);
+    CHECK_NOT_NULL(word);
     te_string_append(&str, "%s%s%*s", digits, word, n_spaces, "");
 
     next_ch = te_substring_span(&substr, all_digits, false);
     if (next_ch != word[0])
+    {
+        /*@ assert defect: next_ch != word[0]; */
         TEST_VERDICT("Unexpected next character");
+    }
     if (substr.start != 0)
+    {
+        /*@ assert defect: substr.start != 0; */
         TEST_VERDICT("Substring starting point has moved");
+    }
     if (substr.len != digits_len - 1)
+    {
+        /*@ assert defect: substr.len != digits_len - 1; */
         TEST_VERDICT("Incorrect span length");
+    }
 
     next_ch = te_substring_span(&substr, " ", true);
     if (next_ch != ' ')
+    {
+        /*@ assert defect: next_ch != ' '; */
         TEST_VERDICT("Unexpected next character: '%#x'", next_ch);
+    }
     if (substr.start != 0)
+    {
+        /*@ assert defect: substr.start != 0; */
         TEST_VERDICT("Substring starting point has moved");
+    }
     if (substr.len != digits_len + word_len - 2)
+    {
+        /*@ assert defect: substr.len != digits_len + word_len - 2; */
         TEST_VERDICT("Incorrect span length");
+    }
 
     if (!te_substring_advance(&substr))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("Substring not advanced");
+    }
 
     substr2 = substr;
     skip_cnt = te_substring_skip(&substr, ' ', max_len);
     if (skip_cnt != (size_t)n_spaces)
+    {
+        /*@ assert defect: skip_cnt != n_spaces; */
         TEST_VERDICT("Invalid amount of spaces skipped");
+    }
     if (substr.start != str.len)
+    {
+        /*@ assert defect: substr.start != str.len; */
         TEST_VERDICT("The substring does not point to the end");
+    }
     if (substr.len != 0)
+    {
+        /*@ assert defect: substr.len != 0; */
         TEST_VERDICT("The substring has non-zero length");
+    }
 
     next_ch = te_substring_span(&substr2, " ", false);
     if (next_ch != '\0')
+    {
+        /*@ assert defect: next_ch != '\0'; */
         TEST_VERDICT("Unexpected next character");
+    }
     if (substr2.len != (size_t)n_spaces)
+    {
+        /*@ assert defect: substr2.len != n_spaces; */
         TEST_VERDICT("Incorrect span length");
+    }
     skip_cnt = te_substring_skip(&substr2, ' ', 1);
     if (skip_cnt != 1)
+    {
+        /*@ assert defect: skip_cnt != 1; */
         TEST_VERDICT("Invalid amount of spaces skipped");
+    }
     if (substr2.len != (size_t)n_spaces - 1)
+    {
+        /*@ assert defect: substr2.len != n_spaces - 1; */
         TEST_VERDICT("Invalid span length after skip");
+    }
     if (substr2.start != digits_len + word_len - 1)
+    {
+        /*@ assert defect: substr2.start != digits_len + word_len - 1; */
         TEST_VERDICT("The substring has invalid start point after skip");
+    }
 
     free(digits);
     free(word);
     te_string_free(&str);
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_str(base);
+    requires 0 < strlen(base) < INT_MAX;
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res, te_fc_same_iovecs;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 insert_sep(char *base)
 {
@@ -355,47 +579,75 @@ insert_sep(char *base)
     te_substring_t substr = TE_SUBSTRING_INIT(&str);
     int pos;
     char sep;
+    char first_sep;
+    size_t base_len = strlen(base);
 
     te_string_append(&str, "%s", base);
-    pos = rand_range(1, str.len);
-    sep = te_rand_range_exclude(' ', '~', str.ptr[pos - 1]);
+    pos = rand_range(1, base_len);
+    sep = te_rand_range_exclude(' ', '~', base[pos - 1]);
     substr.start = pos;
-    substr.len = rand_range(0, str.len - pos);
+    substr.len = rand_range(0, base_len - pos);
 
     if (!te_substring_insert_sep(&substr, sep, false))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("No separator inserted when it should");
+    }
     substr.start++;
     if (te_substring_insert_sep(&substr, sep, false))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Separator inserted when it should not");
+    }
 
-    if (te_compare_iovecs(3, (const struct iovec[3]){
+    if (!te_compare_iovecs(3, (const struct iovec[3]){
                 {.iov_base = base, .iov_len = pos},
-                {.iov_base = (char[1]){sep}, .iov_len = 1},
-                {.iov_base = base + 1, .iov_len = strlen(base) - pos}
+                {.iov_base = &sep, .iov_len = 1},
+                {.iov_base = base + pos, .iov_len = base_len - pos + 1}
             },
             1, (const struct iovec[1]){
                 {.iov_base = str.ptr, .iov_len = str.len + 1}
             }, TE_LL_RING))
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("Unexpected content after inserting separator");
+    }
+
     substr.start = 0;
     substr.len = 0;
-    sep = te_rand_range_exclude(' ', '~', str.ptr[0]);
-    if (te_substring_insert_sep(&substr, sep, false))
+    first_sep = te_rand_range_exclude(' ', '~', str.ptr[0]);
+    if (te_substring_insert_sep(&substr, first_sep, false))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Separator inserted when it should not");
-    if (!te_substring_insert_sep(&substr, sep, true))
+    }
+    if (!te_substring_insert_sep(&substr, first_sep, true))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("No separator inserted when it should");
-    if (te_compare_iovecs(3, (const struct iovec[3]){
-                {.iov_base = (char[1]){sep}, .iov_len = 1},
-                {.iov_base = base, .iov_len = strlen(base) + 1}
+    }
+    if (!te_compare_iovecs(4, (const struct iovec[4]){
+                {.iov_base = &first_sep, .iov_len = 1},
+                {.iov_base = base, .iov_len = pos},
+                {.iov_base = &sep, .iov_len = 1},
+                {.iov_base = base + pos, .iov_len = base_len - pos + 1}
             },
             1, (const struct iovec[1]){
                 {.iov_base = str.ptr, .iov_len = str.len + 1}
             }, TE_LL_RING))
-        TEST_VERDICT("Unexpected content after inserting separator");
+    {
+        /*@ assert defect: !te_fc_same_iovecs; */
+        TEST_VERDICT("Unexpected content after inserting the first separator");
+    }
 
     te_string_free(&str);
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_strip_prefix(void)
 {
@@ -415,6 +667,14 @@ check_strip_prefix(void)
     };
     unsigned int i;
 
+    /*@ admit table: \forall integer k; 0 <= k < TE_ARRAY_LEN(tests) ==>
+          te_fc_str(tests[k].input) && te_fc_str(tests[k].stem) &&
+          te_fc_str(tests[k].prefix); */
+
+    /*@ loop invariant 0 <= i <= TE_ARRAY_LEN(tests);
+        loop invariant te_fc_jump == 0;
+        loop assigns i, te_fc_jump, te_fc_substring_res;
+        loop variant TE_ARRAY_LEN(tests) - i; */
     for (i = 0; i < TE_ARRAY_LEN(tests); i++)
     {
         te_string inp = TE_STRING_INIT_RO_PTR(tests[i].input);
@@ -424,12 +684,23 @@ check_strip_prefix(void)
         inp_sub.len = strlen(tests[i].input);
         result = te_substring_strip_prefix(&inp_sub, tests[i].prefix);
         if (result != tests[i].exp_result)
+        {
+            /*@ assert defect: result != tests[i].exp_result; */
             TEST_VERDICT("Unexpected stripping result");
+        }
         if (te_substring_compare_str(&inp_sub, tests[i].stem) != 0)
+        {
+            /*@ assert defect: te_fc_substring_res != 0; */
             TEST_VERDICT("Unexpected suffix after stripping");
+        }
     }
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_strip_suffix(void)
 {
@@ -449,6 +720,14 @@ check_strip_suffix(void)
     };
     unsigned int i;
 
+    /*@ admit table: \forall integer k; 0 <= k < TE_ARRAY_LEN(tests) ==>
+          te_fc_str(tests[k].input) && te_fc_str(tests[k].stem) &&
+          te_fc_str(tests[k].suffix); */
+
+    /*@ loop invariant 0 <= i <= TE_ARRAY_LEN(tests);
+        loop invariant te_fc_jump == 0;
+        loop assigns i, te_fc_jump, te_fc_substring_res;
+        loop variant TE_ARRAY_LEN(tests) - i; */
     for (i = 0; i < TE_ARRAY_LEN(tests); i++)
     {
         te_string inp = TE_STRING_INIT_RO_PTR(tests[i].input);
@@ -458,12 +737,23 @@ check_strip_suffix(void)
         inp_sub.len = strlen(tests[i].input);
         result = te_substring_strip_suffix(&inp_sub, tests[i].suffix);
         if (result != tests[i].exp_result)
+        {
+            /*@ assert defect: result != tests[i].exp_result; */
             TEST_VERDICT("Unexpected stripping result");
+        }
         if (te_substring_compare_str(&inp_sub, tests[i].stem) != 0)
+        {
+            /*@ assert defect: te_fc_substring_res != 0; */
             TEST_VERDICT("Unexpected prefix after stripping");
+        }
     }
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_strip_numeric_suffix(void)
 {
@@ -491,6 +781,13 @@ check_strip_numeric_suffix(void)
     };
     unsigned int i;
 
+    /*@ admit table: \forall integer k; 0 <= k < TE_ARRAY_LEN(tests) ==>
+          te_fc_str(tests[k].input) && te_fc_str(tests[k].stem); */
+
+    /*@ loop invariant 0 <= i <= TE_ARRAY_LEN(tests);
+        loop invariant te_fc_jump == 0;
+        loop assigns i, te_fc_jump, te_fc_substring_res;
+        loop variant TE_ARRAY_LEN(tests) - i; */
     for (i = 0; i < TE_ARRAY_LEN(tests); i++)
     {
         te_string inp = TE_STRING_INIT_RO_PTR(tests[i].input);
@@ -501,59 +798,118 @@ check_strip_numeric_suffix(void)
         inp_sub.len = tests[i].inp_len;
         result = te_substring_strip_uint_suffix(&inp_sub, &suffix);
         if (result != tests[i].exp_result)
+        {
+            /*@ assert defect: result != tests[i].exp_result; */
             TEST_VERDICT("Unexpected stripping result");
+        }
         if (suffix != tests[i].exp_suffix)
+        {
+            /*@ assert defect: suffix != tests[i].exp_suffix; */
             TEST_VERDICT("Unexpected suffix value");
+        }
         if (te_substring_compare_str(&inp_sub, tests[i].stem) != 0)
+        {
+            /*@ assert defect: te_fc_substring_res != 0; */
             TEST_VERDICT("Unexpected prefix after stripping");
+        }
     }
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_substring_res;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_empty_string(void)
 {
     te_string empty = TE_STRING_INIT;
     te_substring_t substr = TE_SUBSTRING_INIT(&empty);
     te_substring_t substr1 = TE_SUBSTRING_INIT(&empty);
+    size_t skip_cnt;
+    char next_ch;
 
     if (!te_substring_is_valid(&substr))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("Substring of an empty string is invalid");
+    }
 
     if (!te_substring_past_end(&substr))
+    {
+        /*@ assert defect: te_fc_substring_res == 0; */
         TEST_VERDICT("Substring of an empty string is not past its end");
+    }
 
     if (te_substring_compare(&substr, &substr1) != 0)
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Empty substring is not equal to itself");
+    }
 
     if (te_substring_compare_str(&substr, "") != 0)
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Empty substring is not equal to empty string");
+    }
 
     if (te_substring_find(&substr, " "))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Something is found in an empty string");
+    }
     if (te_substring_is_valid(&substr))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("A substring is expected to be invalid");
+    }
 
     substr = substr1;
-    if (te_substring_span(&substr, " ", false) != '\0')
+    next_ch = te_substring_span(&substr, " ", false);
+    if (next_ch != '\0')
+    {
+        /*@ assert defect: next_ch != '\0'; */
         TEST_VERDICT("A non-empty span in an empty string");
+    }
     if (substr.start != 0 || substr.len != 0)
+    {
+        /*@ assert defect: substr.start != 0 || substr.len != 0; */
         TEST_VERDICT("Empty substring changed unexpectedly");
+    }
 
-    if (te_substring_span(&substr, " ", true) != '\0')
+    next_ch = te_substring_span(&substr, " ", true);
+    if (next_ch != '\0')
+    {
+        /*@ assert defect: next_ch != '\0'; */
         TEST_VERDICT("A non-empty span in an empty string");
+    }
     if (substr.start != 0 || substr.len != 0)
+    {
+        /*@ assert defect: substr.start != 0 || substr.len != 0; */
         TEST_VERDICT("Empty substring changed unexpectedly");
+    }
 
-    if (te_substring_skip(&substr, ' ', SIZE_MAX) != 0)
+    skip_cnt = te_substring_skip(&substr, ' ', SIZE_MAX);
+    if (skip_cnt != 0)
+    {
+        /*@ assert defect: skip_cnt != 0; */
         TEST_VERDICT("Characters were skipped in an empty substring");
+    }
 
     if (te_substring_strip_prefix(&substr, " "))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Non-empty prefix stripped from an empty substring");
+    }
 
     if (te_substring_strip_suffix(&substr, " "))
+    {
+        /*@ assert defect: te_fc_substring_res != 0; */
         TEST_VERDICT("Non-empty suffix stripped from an empty substring");
+    }
 
     te_string_free(&empty);
+    //@ ghost te_fc_checked++;
 }
 
 int
@@ -570,7 +926,23 @@ main(int argc, char **argv)
     TEST_GET_UINT_PARAM(max_len);
     TEST_GET_UINT_PARAM(n_iterations);
     TEST_GET_UINT_PARAM(max_repl);
+    /*@ admit params: 0 < min_len <= max_len < 65536 && max_repl > 0 &&
+          n_iterations < 65536; */
+    if (max_repl > MAX_REPL)
+    {
+        /*@ assert defect: max_repl > MAX_REPL; */
+        TEST_FAIL("max_repl is too big");
+    }
+    //@ ghost te_fc_checked = 0;
+    //@ ghost int te_fc_done = 0;
 
+    /*@ loop invariant 0 <= i <= n_iterations;
+        loop invariant te_fc_jump == 0;
+        loop invariant 0 <= te_fc_done <= i;
+        loop invariant te_fc_checked == 8 * te_fc_done;
+        loop assigns i, te_fc_done, te_fc_checked, te_fc_jump,
+          te_fc_substring_res, te_fc_same_iovecs;
+        loop variant n_iterations - i; */
     for (i = 0; i < n_iterations; i++)
     {
         char *base = te_make_printable_buf(min_len, max_len + 1, NULL);
@@ -620,6 +992,7 @@ main(int argc, char **argv)
 
         TEST_SUBSTEP("Checking span detection");
         check_spans(min_len, max_len);
+        //@ ghost te_fc_done++;
     }
 
     TEST_STEP("Check prefix/suffix stripping");
@@ -633,6 +1006,7 @@ main(int argc, char **argv)
     TEST_STEP("Check empty string handling");
     check_empty_string();
 
+    /*@ assert objective: te_fc_checked == 8 * te_fc_done + 4; */
     TEST_SUCCESS;
 
 cleanup:

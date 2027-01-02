@@ -24,54 +24,95 @@
 #include "te_enum.h"
 #include "te_string.h"
 
-#define FIELD(type_, c_type_, ...) c_type_ v_##type_;
-typedef union any_scalar {
-    TE_SCALAR_TYPE_LIST(FIELD)
-} any_scalar;
-#undef FIELD
+/** Size of a buffer for a value of any scalar type */
+#define ANY_SCALAR_SIZE sizeof(uintmax_t)
 
+//@ ghost int te_fc_checked;
+
+/**
+ * Put a value of a given type into a buffer.
+ *
+ * @param val       Value.
+ * @param type      Type.
+ * @param buf       Buffer.
+ */
+/*@ requires te_fc_scalar_type(type);
+    requires \valid(buf + (0 .. ANY_SCALAR_SIZE - 1));
+    assigns buf[0 .. ANY_SCALAR_SIZE - 1]; */
+static void
+put_value(intmax_t val, te_scalar_type type, uint8_t *buf)
+{
+#define CASE(scalar_type_, src_type_, ...) \
+    case(scalar_type_):                                 \
+    {                                                   \
+        src_type_ typed_val = (src_type_)val;           \
+                                                        \
+        memcpy(buf, &typed_val, sizeof(typed_val));     \
+        break;                                          \
+    }
+    switch (type)
+    {
+        TE_SCALAR_TYPE_LIST(CASE)
+    }
+#undef CASE
+}
+
+/*@ requires te_fc_scalar_type(src_type) && te_fc_scalar_type(dst_type);
+    requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+    assigns te_fc_jump, te_fc_checked, te_fc_scalar_cast_rc;
+    ensures te_fc_jump == 0;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_cast_func(intmax_t val, te_scalar_type src_type, te_scalar_type dst_type,
                 bool expect_trunc)
 {
+    const te_errno exp_rc = expect_trunc ? TE_EOVERFLOW : 0;
     te_errno rc;
-    any_scalar src;
-    any_scalar dst;
+    uint8_t src[ANY_SCALAR_SIZE] = { 0 };
+    uint8_t dst[ANY_SCALAR_SIZE] = { 0 };
 
-#define CASE(scalar_type_, src_type_, ...) \
-    case(scalar_type_):                         \
-    {                                           \
-        src.v_##scalar_type_ = (src_type_)val;  \
-        break;                                  \
-    }
-    switch(src_type)
+    put_value(val, src_type, src);
+
+    rc = te_scalar_dynamic_cast(src_type, src, dst_type, dst);
+    if (rc != exp_rc)
     {
-        TE_SCALAR_TYPE_LIST(CASE)
-    }
-    #undef CASE
-
-    rc = te_scalar_dynamic_cast(src_type, &src, dst_type, &dst);
-    if (rc != (expect_trunc ? TE_EOVERFLOW : 0))
+        /*@ assert defect: rc != exp_rc; */
         TEST_VERDICT("Unexpected result %r", rc);
+    }
 
     if (!expect_trunc)
     {
-        any_scalar src_back;
+        uint8_t src_back[ANY_SCALAR_SIZE] = { 0 };
+        int cmp;
 
-        CHECK_RC(te_scalar_dynamic_cast(dst_type, &dst, src_type, &src_back));
-        if (memcmp(&src, &src_back, te_scalar_type_sizeof(src_type)) != 0)
+        CHECK_RC(te_scalar_dynamic_cast(dst_type, dst, src_type, src_back));
+        cmp = memcmp(src, src_back, te_scalar_type_sizeof(src_type));
+        if (cmp != 0)
+        {
+            /*@ assert defect: cmp != 0; */
             TEST_VERDICT("The value was not preserved");
+        }
     }
+    //@ ghost te_fc_checked++;
 }
 
+/*@ requires te_fc_str(type);
+    requires te_fc_jump == 0;
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0;
+    ensures te_fc_scalar_type(\result); */
 static te_scalar_type
 str2scalar_type(const char *type)
 {
     int scalar_type;
 
     scalar_type = te_enum_map_from_str(te_scalar_type_names, type, INT_MIN);
-    if (scalar_type == INT_MIN)
+    if (scalar_type < TE_SCALAR_TYPE_INT8_T ||
+        scalar_type > TE_SCALAR_TYPE_BOOL)
+    {
+        /*@ assert defect: !te_fc_scalar_type(scalar_type); */
         TEST_FAIL("Invalid value of type test parameter: '%s'", type);
+    }
 
     return (te_scalar_type)scalar_type;
 }
@@ -91,6 +132,7 @@ main(int argc, char **argv)
     bool is_trunc = false;
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
     TEST_GET_STRING_PARAM(src_type);
     TEST_GET_STRING_PARAM(dst_type);
 
@@ -123,6 +165,7 @@ main(int argc, char **argv)
 
     check_cast_func(-1, src_scalar_type, dst_scalar_type, is_trunc);
 
+    /*@ assert objective: te_fc_checked == 4; */
     TEST_SUCCESS;
 
 cleanup:
