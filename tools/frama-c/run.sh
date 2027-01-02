@@ -89,9 +89,13 @@ HIGH_BYTES='"[^"]*(\\x[89a-fA-F][0-9a-fA-F]|\\[23][0-7][0-7]|'$'[\x80-\xff]'')[^
 
 # Functions defined in the file. The name is at the beginning of a line,
 # as the TE style asks for. Without the list WP would also try to prove
-# inline functions of all headers.
+# inline functions of all headers. Parts for DEBUG are never compiled.
 functions_of() {
     awk '
+        /^#ifdef DEBUG$/ { debug = 1; next }
+        debug && /^#if/ { debug++ }
+        debug && /^#endif/ { debug-- }
+        debug { next }
         /^[A-Za-z_][A-Za-z0-9_]*\(/ { name = $0; sub(/\(.*/, "", name) }
         /;[ \t]*$/ { name = "" }
         /^\{/ { if (name != "") print name; name = "" }
