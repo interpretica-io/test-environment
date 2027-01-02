@@ -67,14 +67,26 @@ main(int argc, char **argv)
     tapi_upnp_print_service_info(&services);
     service = SLIST_FIRST(&services);
     if (service == NULL)
+    {
+        /*@ assert defect: services.slh_first == \null; */
         TEST_VERDICT("UPnP service with id=\"%s\" not found", service_id);
+    }
 
     /* Search for particular action. */
+    /*@ loop invariant action == \null ||
+          (\valid(action) && te_fc_str(action->name));
+        loop assigns action, argument, te_fc_upnp_left,
+          te_fc_upnp_args_changed;
+        loop variant te_fc_upnp_left + (action == \null ? 0 : 1); */
     SLIST_FOREACH(action, &service->actions, next)
     {
         if (strcmp(action->name, action_name) == 0)
         {
             /* Assign IN arguments. */
+            /*@ loop invariant argument == \null || \valid(argument);
+                loop assigns argument, te_fc_upnp_left,
+                  te_fc_upnp_args_changed;
+                loop variant te_fc_upnp_left + (argument == \null ? 0 : 1); */
             SLIST_FOREACH(argument, &action->arguments, next)
             {
                 const char *name;
@@ -95,22 +107,32 @@ main(int argc, char **argv)
         }
     }
     if (action == NULL)
+    {
+        /*@ assert defect: action == \null; */
         TEST_VERDICT("UPnP action \"%s\" not found in service \"%s\"",
                      action_name, service_id);
+    }
+    /*@ assert found: te_fc_same_str(action->name, action_name); */
 
     /* Invoke the action. */
     rc = tapi_upnp_invoke_action(pco_iut, service, action);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("UPnP \"%s(%s->%s)\" action invoke is failed",
                      action_name, in_arg_name, in_arg_value);
+    }
 
     /* Print the services info with action results (values). */
     tapi_upnp_print_service_info(&services);
 
+    /*@ assert objective: rc == 0 &&
+          te_fc_same_str(action->name, action_name); */
     TEST_SUCCESS;
 
 cleanup:
-    rpc_upnp_cp_disconnect(pco_iut);
+    if (pco_iut != NULL)
+        rpc_upnp_cp_disconnect(pco_iut);
     tapi_upnp_free_service_info(&services);
     TEST_END;
 }

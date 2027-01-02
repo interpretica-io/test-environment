@@ -52,10 +52,18 @@ main(int argc, char **argv)
     CHECK_RC(tapi_upnp_get_device_info(pco_iut, device, &devices));
     tapi_upnp_print_device_info(&devices);
 
+    if (*device != '\0' && SLIST_EMPTY(&devices))
+    {
+        /*@ assert defect: devices.slh_first == \null; */
+        TEST_VERDICT("Specified device is not found");
+    }
+
+    /*@ assert objective: *device == 0 || devices.slh_first != \null; */
     TEST_SUCCESS;
 
 cleanup:
-    rpc_upnp_cp_disconnect(pco_iut);
+    if (pco_iut != NULL)
+        rpc_upnp_cp_disconnect(pco_iut);
     tapi_upnp_free_device_info(&devices);
     TEST_END;
 }
