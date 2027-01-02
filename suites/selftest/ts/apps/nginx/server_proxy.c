@@ -56,9 +56,10 @@
 #define NGINX_EVT_WRK_CONN_NUM  200000
 #define NGINX_EVT_METHOD        "epoll"
 
-#define NAME_LEN_MAX    16
-#define VALUE_LEN_MAX   256
-
+/*@ requires te_fc_str(ta) && te_fc_str(inst_name);
+    requires te_fc_jump == 0;
+    assigns te_fc_jump, te_fc_cfg_state;
+    ensures te_fc_jump == 0; */
 static void
 nginx_setup_common(const char *ta, const char *inst_name)
 {
@@ -83,18 +84,26 @@ nginx_setup_common(const char *ta, const char *inst_name)
 #endif
 }
 
+/*@ requires te_fc_str(ta_srv) && te_fc_str(ta_proxy);
+    requires num <= UINT16_MAX - SRV_PORT_START;
+    requires te_fc_jump == 0;
+    assigns te_fc_jump, te_fc_cfg_state;
+    ensures te_fc_jump == 0; */
 static void
 nginx_setup_proxy_port_pairs(const char *ta_srv, const char *ta_proxy, int num)
 {
     int         i;
     uint16_t    port = SRV_PORT_START;
-    char        id[NAME_LEN_MAX];
-    char        addr_spec[VALUE_LEN_MAX];
 
+    /*@ loop invariant 0 <= i && (num >= 0 ==> i <= num);
+        loop invariant port == SRV_PORT_START + i;
+        loop invariant te_fc_jump == 0;
+        loop assigns i, port, te_fc_jump, te_fc_cfg_state;
+        loop variant num - i; */
     for (i = 0; i < num; i++, port++)
     {
-        TE_SPRINTF(id, "%d", i);
-        TE_SPRINTF(addr_spec, "%s:%u", SRV_ADDR, port);
+        char *id = te_string_fmt("%d", i);
+        char *addr_spec = te_string_fmt("%s:%u", SRV_ADDR, port);
 
         CHECK_RC(tapi_cfg_nginx_http_listen_entry_add(ta_srv, SRV_NAME,
                                                       DFLT_NAME, id,
@@ -107,15 +116,20 @@ nginx_setup_proxy_port_pairs(const char *ta_srv, const char *ta_proxy, int num)
         CHECK_RC(tapi_cfg_nginx_http_us_server_add(ta_proxy, PROXY_NAME,
                                                    PROXY_US_NAME, id,
                                                    addr_spec));
+        free(id);
+        free(addr_spec);
     }
 }
 
+/*@ requires te_fc_str(&rpcs->ta[0]) && te_fc_str(filepath);
+    requires not_released: te_fc_rpcs_live(rpcs) && te_fc_rpcs_strict(rpcs);
+    requires te_fc_jump == 0;
+    assigns te_fc_jump, rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump;
+    ensures te_fc_rpcs_strict(rpcs);
+    ensures te_fc_jump == 0; */
 static void
 share_put_file(rcf_rpc_server *rpcs, const char *filepath)
 {
-    char buf[RPC_SHELL_CMDLINE_MAX];
-    te_string cmd = TE_STRING_BUF_INIT(buf);
-
     RPC_AWAIT_IUT_ERROR(rpcs);
     if (rpc_access(rpcs, SRV_LOC_ROOT_PATH, RPC_F_OK) == -1)
         rpc_mkdir(rpcs, SRV_LOC_ROOT_PATH, RPC_S_IRWXU | RPC_S_IRWXO);
@@ -123,21 +137,19 @@ share_put_file(rcf_rpc_server *rpcs, const char *filepath)
     CHECK_RC(tapi_file_copy_ta(NULL, filepath, rpcs->ta,
                                SRV_LOC_ROOT_PATH "/" SRV_LOC_ROOT_FILENAME));
 
-    te_string_append(&cmd, "chmod go+r %s",
-                     SRV_LOC_ROOT_PATH "/" SRV_LOC_ROOT_FILENAME);
-
-    rpc_system(rpcs, cmd.ptr);
+    rpc_system(rpcs, "chmod go+r " SRV_LOC_ROOT_PATH "/"
+                     SRV_LOC_ROOT_FILENAME);
 }
 
+/*@ requires not_released: te_fc_rpcs_live(rpcs) && te_fc_rpcs_strict(rpcs);
+    requires te_fc_jump == 0;
+    assigns te_fc_jump, rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump;
+    ensures te_fc_rpcs_strict(rpcs);
+    ensures te_fc_jump == 0; */
 static void
 share_cleanup(rcf_rpc_server *rpcs)
 {
-    char buf[RPC_SHELL_CMDLINE_MAX];
-    te_string cmd = TE_STRING_BUF_INIT(buf);
-
-    te_string_append(&cmd, "rm -rf %s", SRV_LOC_ROOT_PATH);
-
-    rpc_system(rpcs, cmd.ptr);
+    rpc_system(rpcs, "rm -rf " SRV_LOC_ROOT_PATH);
 }
 
 #ifdef DEBUG
@@ -182,6 +194,61 @@ dump_config(const char *ta, const char *inst_name)
 }
 #endif
 
+/** Configure nginx which serves files. */
+/*@ requires te_fc_str(ta) && te_fc_jump == 0;
+    assigns te_fc_jump, te_fc_cfg_state;
+    ensures te_fc_jump == 0; */
+static void
+configure_server(const char *ta)
+{
+    nginx_setup_common(ta, SRV_NAME);
+
+    CHECK_RC(tapi_cfg_nginx_http_loc_add(ta, SRV_NAME, DFLT_NAME,
+                                         SRV_LOC_ROOT_NAME, SRV_LOC_ROOT_URI));
+    CHECK_RC(tapi_cfg_nginx_http_loc_root_set(ta, SRV_NAME, DFLT_NAME,
+                                              SRV_LOC_ROOT_NAME,
+                                              SRV_LOC_ROOT_PATH));
+    CHECK_RC(tapi_cfg_nginx_http_loc_index_set(ta, SRV_NAME, DFLT_NAME,
+                                               SRV_LOC_ROOT_NAME,
+                                               SRV_LOC_ROOT_INDEX));
+
+    CHECK_RC(tapi_cfg_nginx_http_loc_add(ta, SRV_NAME, DFLT_NAME,
+                                         SRV_LOC_RET_NAME, SRV_LOC_RET_URI));
+    CHECK_RC(tapi_cfg_nginx_http_loc_ret_set(ta, SRV_NAME, DFLT_NAME,
+                                             SRV_LOC_RET_NAME,
+                                             SRV_LOC_RET_STR));
+}
+
+/** Configure nginx which is a proxy. */
+/*@ requires te_fc_str(ta) && te_fc_jump == 0;
+    assigns te_fc_jump, te_fc_cfg_state;
+    ensures te_fc_jump == 0; */
+static void
+configure_proxy(const char *ta)
+{
+    nginx_setup_common(ta, PROXY_NAME);
+
+    CHECK_RC(tapi_cfg_nginx_http_listen_entry_add(ta, PROXY_NAME, DFLT_NAME,
+                                                  DFLT_NAME, PROXY_ADDR_SPEC));
+    CHECK_RC(tapi_cfg_nginx_http_listen_entry_reuseport_enable(ta, PROXY_NAME,
+                                                               DFLT_NAME,
+                                                               DFLT_NAME));
+
+    CHECK_RC(tapi_cfg_nginx_http_loc_add(ta, PROXY_NAME, DFLT_NAME,
+                                         PROXY_LOC_NAME, PROXY_LOC_URI));
+    CHECK_RC(tapi_cfg_nginx_http_loc_proxy_pass_url_set(ta, PROXY_NAME,
+                                                        DFLT_NAME,
+                                                        PROXY_LOC_NAME,
+                                                        PROXY_LOC_PASS_URL));
+
+    CHECK_RC(tapi_cfg_nginx_http_upstream_add(ta, PROXY_NAME, PROXY_US_NAME));
+}
+
+/** Options of wrk */
+static tapi_wrk_opt opt;
+/** Report of wrk */
+static tapi_wrk_report report;
+
 int
 main(int argc, char **argv)
 {
@@ -194,8 +261,6 @@ main(int argc, char **argv)
     int                 threads_num;
     int                 duration;
     tapi_wrk_app       *app = NULL;
-    tapi_wrk_opt        opt = tapi_wrk_default_opt;
-    tapi_wrk_report     report;
     tapi_job_factory_t *factory = NULL;
     te_mi_logger       *logger = NULL;
 
@@ -210,55 +275,26 @@ main(int argc, char **argv)
     TEST_GET_INT_PARAM(conns_num);
     TEST_GET_INT_PARAM(threads_num);
     TEST_GET_INT_PARAM(duration);
+    /*@ admit params: 0 < upstreams_num < 1000 && 0 < payload_size < 1000000 &&
+          0 < conns_num && 0 < threads_num && 0 < duration < 100000; */
 
     TEST_STEP("Prepare server files");
     filepath = tapi_file_create_pattern(payload_size, 'X');
     if (filepath == NULL)
+    {
+        /*@ assert defect: filepath == \null; */
         TEST_FAIL("Failed to create payload file");
+    }
 
     share_put_file(pco_srv, filepath);
 
     TEST_STEP("Configure nginx daemons");
 
     TEST_SUBSTEP("Configure nginx server");
-    nginx_setup_common(pco_srv->ta, SRV_NAME);
-
-    CHECK_RC(tapi_cfg_nginx_http_loc_add(pco_srv->ta, SRV_NAME, DFLT_NAME,
-                                         SRV_LOC_ROOT_NAME, SRV_LOC_ROOT_URI));
-    CHECK_RC(tapi_cfg_nginx_http_loc_root_set(pco_srv->ta, SRV_NAME, DFLT_NAME,
-                                              SRV_LOC_ROOT_NAME,
-                                              SRV_LOC_ROOT_PATH));
-    CHECK_RC(tapi_cfg_nginx_http_loc_index_set(pco_srv->ta,
-                                               SRV_NAME, DFLT_NAME,
-                                               SRV_LOC_ROOT_NAME,
-                                               SRV_LOC_ROOT_INDEX));
-
-    CHECK_RC(tapi_cfg_nginx_http_loc_add(pco_srv->ta, SRV_NAME, DFLT_NAME,
-                                         SRV_LOC_RET_NAME, SRV_LOC_RET_URI));
-    CHECK_RC(tapi_cfg_nginx_http_loc_ret_set(pco_srv->ta, SRV_NAME, DFLT_NAME,
-                                             SRV_LOC_RET_NAME,
-                                             SRV_LOC_RET_STR));
+    configure_server(pco_srv->ta);
 
     TEST_SUBSTEP("Configure nginx proxy");
-    nginx_setup_common(pco_proxy->ta, PROXY_NAME);
-
-    CHECK_RC(tapi_cfg_nginx_http_listen_entry_add(pco_proxy->ta, PROXY_NAME,
-                                                  DFLT_NAME, DFLT_NAME,
-                                                  PROXY_ADDR_SPEC));
-    CHECK_RC(tapi_cfg_nginx_http_listen_entry_reuseport_enable(
-                                            pco_proxy->ta, PROXY_NAME,
-                                            DFLT_NAME, DFLT_NAME));
-
-    CHECK_RC(tapi_cfg_nginx_http_loc_add(pco_proxy->ta, PROXY_NAME, DFLT_NAME,
-                                         PROXY_LOC_NAME, PROXY_LOC_URI));
-    CHECK_RC(tapi_cfg_nginx_http_loc_proxy_pass_url_set(pco_proxy->ta,
-                                                        PROXY_NAME,
-                                                        DFLT_NAME,
-                                                        PROXY_LOC_NAME,
-                                                        PROXY_LOC_PASS_URL));
-
-    CHECK_RC(tapi_cfg_nginx_http_upstream_add(pco_proxy->ta, PROXY_NAME,
-                                              PROXY_US_NAME));
+    configure_proxy(pco_proxy->ta);
 
     TEST_SUBSTEP("Configure port pairs for proxying");
     nginx_setup_proxy_port_pairs(pco_srv->ta, pco_proxy->ta, upstreams_num);
@@ -269,6 +305,7 @@ main(int argc, char **argv)
     VSLEEP(1, "Wait for nginx and nginx-proxy to start");
 
     TEST_STEP("Run HTTP benchmarking test");
+    opt = tapi_wrk_default_opt;
     opt.connections = conns_num;
     opt.duration_s = duration;
     opt.n_threads = threads_num;
@@ -282,28 +319,42 @@ main(int argc, char **argv)
     CHECK_RC(te_mi_logger_meas_create("server-proxy", &logger));
     tapi_wrk_report_mi_log(logger, &report);
 
+    if (report.req_count == 0)
+    {
+        /*@ assert defect: report.req_count == 0; */
+        TEST_VERDICT("No HTTP requests were served");
+    }
+
     TEST_ARTIFACT("Average latency %.fus", report.thread_latency.mean);
 
 #ifdef DEBUG
-    dump_config(ta_srv, SRV_NAME);
-    dump_config(ta_proxy, PROXY_NAME);
-    dump_logs(ta_srv, SRV_NAME);
-    dump_logs(ta_proxy, PROXY_NAME);
+    dump_config(pco_srv->ta, SRV_NAME);
+    dump_config(pco_proxy->ta, PROXY_NAME);
+    dump_logs(pco_srv->ta, SRV_NAME);
+    dump_logs(pco_proxy->ta, PROXY_NAME);
 #endif
 
     TEST_STEP("Stop nginx processes");
     CHECK_RC(tapi_cfg_nginx_disable(pco_srv->ta, SRV_NAME));
     CHECK_RC(tapi_cfg_nginx_disable(pco_proxy->ta, PROXY_NAME));
 
+    /*@ assert objective: report.req_count > 0; */
     TEST_SUCCESS;
 
 cleanup:
-    tapi_wrk_destroy(app);
-    tapi_job_factory_destroy(factory);
-    te_mi_logger_destroy(logger);
-
     if (pco_srv != NULL)
         share_cleanup(pco_srv);
+
+    /*@ assert owned_app: (app == \null || te_fc_wrk_usable(app)) &&
+          te_fc_jobs_owed == (app == \null ? 0 : 1); */
+    /*@ assert nth: te_fc_factory_nth(factory, 0); */
+    /*@ assert owned: (factory == \null || te_fc_factories_live(factory)) &&
+          te_fc_factories_owed == (factory == \null ? 0 : 1); */
+    /*@ assert owned_logger: (logger == \null || te_fc_mi_live(logger)) &&
+          te_fc_mi_owed == (logger == \null ? 0 : 1); */
+    CLEANUP_CHECK_RC(tapi_wrk_destroy(app));
+    tapi_job_factory_destroy(factory);
+    te_mi_logger_destroy(logger);
 
     if (filepath != NULL)
     {

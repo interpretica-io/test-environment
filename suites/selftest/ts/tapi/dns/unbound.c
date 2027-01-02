@@ -86,6 +86,11 @@
 
 #define START_DNS_UNBOUND_TIMEOUT TE_SEC2MS(1)
 
+/* Whether the server is found running and stopped then */
+//@ ghost int te_fc_running;
+
+/*@ requires te_fc_str(ta) && te_fc_str(filename);
+    assigns \nothing; */
 static void
 log_file(const char *ta, const char *filename)
 {
@@ -100,12 +105,17 @@ log_file(const char *ta, const char *filename)
     free(buf);
 }
 
+/*@ requires te_fc_str(ta);
+    requires te_fc_jump == 0;
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0;
+    ensures te_fc_result_str(\result); */
 static char *
 create_zone_file_example(const char *ta)
 {
-    tapi_dns_zone_file_rr resource[4];
-    struct sockaddr_in addr;
-    char *res_path;
+    tapi_dns_zone_file_rr resource[4] = { 0 };
+    struct sockaddr_in addr = { 0 };
+    char *res_path = NULL;
 
     addr.sin_family = AF_INET;
     inet_aton(OPT_ADDR, &addr.sin_addr);
@@ -144,71 +154,88 @@ create_zone_file_example(const char *ta)
                                 .addr = (struct sockaddr *)&addr
                             };
 
-    tapi_dns_zone_file_create(ta, resource, 4, NULL, NULL, &res_path);
+    CHECK_RC(tapi_dns_zone_file_create(ta, resource, 4, NULL, NULL,
+                                       &res_path));
 
     return res_path;
 }
 
-int
-main(int argc, char **argv)
+/** Options of Unbound */
+static tapi_dns_unbound_opt opts;
+/** Configuration of Unbound and what it points to */
+static tapi_dns_unbound_cfg_opt cfg_opts;
+static struct sockaddr_in outside_addr;
+static const struct sockaddr *addresses[1];
+static tapi_dns_unbound_cfg_address address[2];
+static tapi_dns_unbound_cfg_auth_zone auth_zone[2];
+static tapi_dns_unbound_cfg_ac access_control;
+static te_sockaddr_subnet private_address;
+static const char *zone_url;
+/** Files included to the configuration */
+static char *includes[2];
+
+/**
+ * Create empty files to be included to the configuration.
+ *
+ * @param rpcs      RPC server.
+ * @param dir       Directory.
+ */
+/*@ requires not_released: te_fc_rpcs_live(rpcs) && te_fc_rpcs_strict(rpcs);
+    requires te_fc_str(dir) && te_fc_jump == 0;
+    assigns te_fc_jump, includes[0 .. 1], rpcs->_errno, rpcs->err_jump,
+            rpcs->iut_err_jump;
+    ensures te_fc_rpcs_strict(rpcs) && te_fc_jump == 0;
+    ensures te_fc_result_str(includes[0]) && te_fc_result_str(includes[1]); */
+static void
+create_includes(rcf_rpc_server *rpcs, const char *dir)
 {
-    rcf_rpc_server *pco_iut = NULL;
-    const struct if_nameindex  *if_a = NULL;
-    tapi_job_factory_t *factory = NULL;
-    char *ta_dir = NULL;
+    te_string path = TE_STRING_INIT;
+    int fd;
 
-    tapi_dns_unbound_app *app = NULL;
-    tapi_dns_unbound_opt opts = tapi_dns_unbound_default_opt;
+    te_string_append(&path, "%s/include.XXXXXX", dir);
+    fd = rpc_mkstemp(rpcs, path.ptr, &includes[0]);
+    rpc_close(rpcs, fd);
+    fd = rpc_mkstemp(rpcs, path.ptr, &includes[1]);
+    rpc_close(rpcs, fd);
+    te_string_free(&path);
+}
 
-    tapi_dns_unbound_cfg_opt cfg_opts = tapi_dns_unbound_cfg_default_opt;
-    const struct sockaddr *iut_addr;
-    struct sockaddr_in outside_addr;
-    unsigned int port;
-    tapi_dns_unbound_verbose verbosity;
-    const struct sockaddr *addresses[1];
-    tapi_dns_unbound_cfg_address address[2];
-    tapi_dns_unbound_cfg_auth_zone auth_zone[2];
-    tapi_dns_unbound_cfg_ac access_control;
-    char *includes[2];
-    te_string include_path = TE_STRING_INIT;
-    size_t i = 0;
+/**
+ * Fill in options of Unbound.
+ *
+ * @param if_name       Interface to listen at.
+ * @param port          Port to listen at.
+ * @param zone_file     Zone file.
+ * @param zone_name     Name of the zone.
+ * @param url           URL of the zone.
+ * @param verbosity     Verbosity.
+ */
+/*@ assigns opts, cfg_opts, outside_addr, addresses[0], address[0 .. 1],
+            auth_zone[0 .. 1], access_control, private_address, zone_url;
+    ensures opts.cfg_opt == &cfg_opts; */
+static void
+fill_opts(const char *if_name, unsigned int port, const char *zone_file,
+          const char *zone_name, const char *url,
+          tapi_dns_unbound_verbose verbosity)
+{
+    opts = tapi_dns_unbound_default_opt;
+    cfg_opts = tapi_dns_unbound_cfg_default_opt;
+    zone_url = url;
 
-    char *zone_file = NULL;
-    const char *auth_zone_name;
-    const char *auth_zone_url;
-
-    TEST_START;
-    TEST_GET_PCO(pco_iut);
-    TEST_GET_IF(if_a);
-    TEST_GET_VERBOSE_LEVEL_PARAM(verbosity);
-    TEST_GET_ADDR(pco_iut, iut_addr);
-    TEST_GET_STRING_PARAM(auth_zone_name);
-    TEST_GET_STRING_PARAM(auth_zone_url);
-
-    port = SIN(iut_addr)->sin_port;
-
-    TEST_STEP("Initialize factory");
-    CHECK_RC(tapi_job_factory_rpc_create(pco_iut, &factory));
-    ta_dir = tapi_cfg_base_get_ta_dir(pco_iut->ta, TAPI_CFG_BASE_TA_DIR_TMP);
-
+    outside_addr = (struct sockaddr_in){ 0 };
     outside_addr.sin_family = AF_INET;
     inet_aton(OPT_OUTSIDE_ADDR, &outside_addr.sin_addr);
 
-    TEST_STEP("Create zone file");
-    zone_file = create_zone_file_example(pco_iut->ta);
-    log_file(pco_iut->ta, zone_file);
-
-    TEST_STEP("Create unbound app");
     auth_zone[0] = (tapi_dns_unbound_cfg_auth_zone){
-                       .name = auth_zone_name,
+                       .name = zone_name,
                        .primaries.n = 0,
                        .primary_urls.n = 0,
                        .zonefile = zone_file,
                    };
     auth_zone[1] = (tapi_dns_unbound_cfg_auth_zone){
-                       .name = auth_zone_name,
+                       .name = zone_name,
                        .primaries.n = 0,
-                       .primary_urls.url = &auth_zone_url,
+                       .primary_urls.url = &zone_url,
                        .primary_urls.n = 1,
                        .zonefile = NULL,
                    };
@@ -216,7 +243,7 @@ main(int argc, char **argv)
     cfg_opts.auth_zones.n = 2;
 
     /* Set interfaces for example. */
-    address[0] = (tapi_dns_unbound_cfg_address){ .addr = if_a->if_name };
+    address[0] = (tapi_dns_unbound_cfg_address){ .addr = if_name };
     address[1] = (tapi_dns_unbound_cfg_address){
                      .addr = OPT_ADDR,
                      .port = TAPI_JOB_OPT_UINT_VAL(port),
@@ -233,11 +260,6 @@ main(int argc, char **argv)
     cfg_opts.access_controls.rule = &access_control;
     cfg_opts.access_controls.n = 1;
 
-    /* Set empty includes for example. */
-    te_string_append(&include_path, "%s/include.XXXXXX", ta_dir);
-    rpc_mkstemp(pco_iut, include_path.ptr, &includes[0]);
-    rpc_mkstemp(pco_iut, include_path.ptr, &includes[1]);
-    te_string_free(&include_path);
     cfg_opts.includes.filename = (const char **)includes;
     cfg_opts.includes.n = TE_ARRAY_LEN(includes);
 
@@ -245,10 +267,11 @@ main(int argc, char **argv)
     addresses[0] = (struct sockaddr *)&outside_addr;
     cfg_opts.outgoing_interfaces.addr = addresses;
     cfg_opts.outgoing_interfaces.n = 1;
-    cfg_opts.private_addresses.addr = &(te_sockaddr_subnet){
+    private_address = (te_sockaddr_subnet){
         .addr = (struct sockaddr *)&outside_addr,
         .prefix_len = OPT_SUBNET_PREFIX_LEN,
     };
+    cfg_opts.private_addresses.addr = &private_address;
     cfg_opts.private_addresses.n = 1;
 
     /* Set the remaining options for example. */
@@ -273,32 +296,130 @@ main(int argc, char **argv)
     opts.verbose = TAPI_DNS_UNBOUND_NOT_VERBOSE;
     opts.cfg_file = NULL;
     opts.cfg_opt = &cfg_opts;
-    CHECK_RC(tapi_dns_unbound_create(factory, &opts, &app));
-    log_file(pco_iut->ta, app->generated_cfg_file);
+}
+
+/**
+ * Start Unbound, check that it is running and stop it.
+ *
+ * @param app       Unbound.
+ */
+/*@ requires te_fc_dns_unbound_usable(app) && te_fc_jump == 0;
+    assigns te_fc_jump, te_fc_running;
+    ensures te_fc_jump == 0;
+    ensures te_fc_running == 1; */
+static void
+run_unbound(tapi_dns_unbound_app *app)
+{
+    te_errno rc;
 
     TEST_STEP("Start unbound app");
     rc = tapi_dns_unbound_start(app);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to start unbound server");
+    }
 
     TEST_STEP("Wait for the process to run");
     rc = tapi_dns_unbound_wait(app, START_DNS_UNBOUND_TIMEOUT);
-    if (rc != TE_EINPROGRESS)
-        TEST_VERDICT("Unbound DNS server crushed");
+    if (TE_RC_GET_ERROR(rc) != TE_EINPROGRESS)
+    {
+        /*@ assert defect: te_fc_error(rc) != TE_EINPROGRESS; */
+        TEST_VERDICT("Unbound DNS server crashed");
+    }
 
     rc = tapi_dns_unbound_kill(app, SIGKILL);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to stop unbound server");
+    }
+    //@ ghost te_fc_running = 1;
+}
 
+int
+main(int argc, char **argv)
+{
+    rcf_rpc_server *pco_iut = NULL;
+    const struct if_nameindex  *if_a = NULL;
+    tapi_job_factory_t *factory = NULL;
+    char *ta_dir = NULL;
+
+    tapi_dns_unbound_app *app = NULL;
+    const struct sockaddr *iut_addr;
+    unsigned int port;
+    tapi_dns_unbound_verbose verbosity;
+    size_t i = 0;
+
+    char *zone_file = NULL;
+    const char *auth_zone_name;
+    const char *auth_zone_url;
+
+    TEST_START;
+    //@ ghost te_fc_running = 0;
+    includes[0] = NULL;
+    includes[1] = NULL;
+
+    TEST_GET_PCO(pco_iut);
+    TEST_GET_IF(if_a);
+    TEST_GET_VERBOSE_LEVEL_PARAM(verbosity);
+    TEST_GET_ADDR(pco_iut, iut_addr);
+    TEST_GET_STRING_PARAM(auth_zone_name);
+    TEST_GET_STRING_PARAM(auth_zone_url);
+
+    port = ntohs(SIN(iut_addr)->sin_port);
+
+    TEST_STEP("Initialize factory");
+    CHECK_RC(tapi_job_factory_rpc_create(pco_iut, &factory));
+    ta_dir = tapi_cfg_base_get_ta_dir(pco_iut->ta, TAPI_CFG_BASE_TA_DIR_TMP);
+    CHECK_NOT_NULL(ta_dir);
+
+    TEST_STEP("Create zone file");
+    zone_file = create_zone_file_example(pco_iut->ta);
+    log_file(pco_iut->ta, zone_file);
+
+    TEST_STEP("Create unbound app");
+    create_includes(pco_iut, ta_dir);
+    fill_opts(if_a->if_name, port, zone_file, auth_zone_name, auth_zone_url,
+              verbosity);
+    CHECK_RC(tapi_dns_unbound_create(factory, &opts, &app));
+    log_file(pco_iut->ta, app->generated_cfg_file);
+
+    run_unbound(app);
+
+    /*@ assert objective: te_fc_running == 1; */
     TEST_SUCCESS;
 
 cleanup:
+    /*@ assert app: (app == \null || te_fc_dns_unbound_usable(app)) &&
+          te_fc_jobs_owed == (app == \null ? 0 : 1); */
+    /*@ assert nth: te_fc_factory_nth(factory, 0); */
+    /*@ assert owned: (factory == \null || te_fc_factories_live(factory)) &&
+          te_fc_factories_owed == (factory == \null ? 0 : 1); */
     CLEANUP_CHECK_RC(tapi_dns_unbound_destroy(app));
-    CLEANUP_CHECK_RC(tapi_dns_zone_file_destroy(pco_iut->ta, zone_file));
+    if (zone_file != NULL)
+        CLEANUP_CHECK_RC(tapi_dns_zone_file_destroy(pco_iut->ta, zone_file));
+    /*@ assert owned_left:
+          (factory == \null || te_fc_factories_live(factory)) &&
+          te_fc_factories_owed == (factory == \null ? 0 : 1); */
     tapi_job_factory_destroy(factory);
+    /*@ assert nothing_owned: te_fc_factories_owed == 0; */
+    /*@ assert passed: result == EXIT_SUCCESS ==> te_fc_passed != 0; */
     free(ta_dir);
-    for (i = 0; i  < TE_ARRAY_LEN(includes); i++)
+    /*@ loop invariant 0 <= i <= 2;
+        loop invariant te_fc_jump == 0;
+        loop invariant result == EXIT_SUCCESS ==> te_fc_passed != 0;
+        loop assigns i, result, te_fc_jump;
+        loop variant 2 - i; */
+    for (i = 0; i < TE_ARRAY_LEN(includes); i++)
+    {
+        if (includes[i] != NULL)
+        {
+            CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s",
+                                                     includes[i]));
+        }
         free(includes[i]);
+    }
     free(zone_file);
 
     TEST_END;
