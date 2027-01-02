@@ -91,56 +91,35 @@ parameters should be there.
 
 ## Examples
 
-All tests in `suites/selftest/ts/rpc/unistd` and `suites/selftest/ts/tapi/file`
-are proved with `-v`:
+All tests of `suites/selftest/ts` with verdicts are proved with `-v`:
 
-    ./run.sh -v -i <include dir> -c "-I<dir of the test>" <test.c>
+    ./run.sh -v -i <include dir> -c "-I<dir of the test> -I<suite>/ts" <test.c>
 
-So are `user`, `local_instance`, `local_seq_check`, `dir`, `unused_backup`,
-`set_restore`, `partial_restore`, `dcbx`, `ets`, `key`, `pfc`, `phy`,
-`process`, `process_autorestart`, `process_group`, `process_output`, `process_ping`, `loop`, `uname`,
-`num_jobs`, `vlan_egress_qos`, `changed`, `oid` and `local_seq_abandon`,
-`ta_conf_demo`, `loadavg`, `ts_subtree` from `suites/selftest/ts/cs`,
-`multi_line_indent`, `env_by_name`, `loggertest`, `compound_params` from
-`suites/selftest/ts/minimal`, `rpctest` from `suites/selftest/ts/rpc/server`, `memory` from
-`suites/selftest/ts/rpc/memory`, `test_exact`, `test_new` and `test_subset` from
-`suites/selftest/ts/trc/distributed`, `alloc`, `compare_bufs`, `enum_map`,
-`expand`, `expand_filters`, `expand_list`, `extract_glob`, `file`, `intset`,
-`kvpair`, `lines`, `make_bufs`, `resolvepath`, `rings`, `string_replace`,
-`strpbrk_balanced`, `units`, `uri`, `vector`, `vector_mem`, `vector_search`,
-all of `trees`, `file_chunked` and all of `timer` from `suites/selftest/ts/tools`, `send_recv` from
-`suites/selftest/ts/tad/eth`, `ip4_raw_send`, `ip4_send_icmp`, `ip4_send_udp`,
-`ip4_send_tcp` and `ip4_send_recv_tcp_msg` from
-`suites/selftest/ts/tad/ipstack`, all of `suites/selftest/ts/tad/atm`,
-`poll_one`, `poll_null_csaps`,
-`poll_zero_csaps` and `poll_invalid_only` from
-`suites/selftest/ts/tad/common`, `memcached` and `redis_srv` from
-`suites/selftest/ts/tapi/tool`, `zone_file` from
-`suites/selftest/ts/tapi/dns`, `conf_change`, `http_get` and `ssl` from
-`suites/selftest/ts/apps/nginx`, and `cfg_basic_operations` and
-all of `filters` from `suites/selftest/ts/tapi/job`, and `tc_register`, `tc_operation_get`,
-`tc_operation_add_get`, `tc_operation_del`, `tc_operation_find`,
-`tc_invalidate_all` and `tc_actualize_unregistered` from
-`suites/selftest/ts/tapi/cache`. `tc_actualize_sub`, `tc_actualize_root`,
-`tc_actualize_star` and `tc_invalidate` from there need `-t`.
-`tc_actualize_indirect` is proved in two steps: without `-t` all but two goals
-of `register_methods`, and then this function with `-t -f register_methods`.
-`compound_list` and `compound_override` from `suites/selftest/ts/minimal`,
-`base64`, `netaddr`, `string` and `str_compare_versions` from `suites/selftest/ts/tools`
-need `-t`, too. `hexdump`, `readlink` and `scandir` from
-`suites/selftest/ts/tools` need `-t`, too. Try without it first: `lines` is
-proved in minutes, but not in an hour with `-t`.
+Most take a minute or two without `-t`. Exceptions:
+
+- `tc_actualize_sub`, `tc_actualize_root`, `tc_actualize_star` and
+  `tc_invalidate` from `tapi/cache`, `compound_list` and `compound_override`
+  from `minimal`, and `base64`, `netaddr`, `string`, `str_compare_versions`,
+  `hexdump`, `readlink` and `scandir` from `tools` need `-t`. Try without it
+  first: `lines` is proved in minutes, but not in an hour with `-t`;
+- `tc_actualize_indirect` is proved in two steps: without `-t` all but two
+  goals of `register_methods`, and then this function with
+  `-t -f register_methods`;
+- `single_filter` and `stress` from `tapi/job/filters`, `truncate` and
+  `file_get_growing` from `tapi/file`, `substrings` from
+  `tools`, tests of `tad/atm` and of tools with two job factories take from
+  five to fifteen minutes: several goals are proved way by way;
+- `json` and `compound` from `tools`, `rs_threads_sr` from `rpc/server`,
+  `ip4_send_icmp_error_udp` from `tad/ipstack` and tests of `trex` and
+  `ctorrent` are proved function by function with `-f`: each one takes less
+  than a minute, `main()` may take ten.
 
 Tests without verdicts, like prologues, are checked without `-v`: that their
 calls are right and nothing leaks.
 
-`single_filter` and `stress` from `filters` take from five to ten minutes:
-several goals of the cleanup are proved way by way.
-
 Functions in headers of these suites, like `set_checksum` in `ipstack_ts.h`,
 `open_tcp_connection` and `check_socket_data` in `ipstack_tcp.h`, are proved
-with `-f`. `truncate` and `file_get_growing` take several minutes, ATM tests up
-to five, the others take a minute or two.
+with `-f`.
 
 ## What is covered
 
@@ -168,6 +147,11 @@ to five, the others take a minute or two.
 | `te_tree.h` | trees, with functions called back for nodes |
 | `te_expand.h` | parameters in strings, from key-value pairs |
 | `te_timer.h` | timers |
+| `te_json.h`, `te_numeric.h`, `te_compound.h` | JSON, conversions of numbers, compound values |
+| `tapi_job_opt.h` | building of command lines |
+| `tapi_cfg_pci.h`, `tapi_cfg_memory.h`, `tapi_cfg_nginx.h` | PCI devices, memory, nginx |
+| `tapi_nptcp.h`, `tapi_haproxy.h`, `tapi_fio.h`, `tapi_performance.h`, `tapi_wrk.h`, `tapi_trex.h`, `tapi_memcached.h`, `tapi_memtier.h`, `tapi_memaslap.h`, `tapi_redis_srv.h`, `tapi_redis_benchmark.h`, `tapi_bttrack.h`, `tapi_ctorrent.h`, `tapi_dns_unbound.h`, `tapi_dcb.h` | tools run as jobs |
+| `tapi_upnp.h` | UPnP control point, with functions called over RPC |
 | `te_sleep.h`, `logger_api.h`, `te_log_stack.h` | delays and logs |
 
 ## How jumps work
@@ -177,6 +161,61 @@ to five, the others take a minute or two.
 As in TE, a jump from the cleanup itself does nothing. A jump from a function
 defined before the test body does not return, so its caller sees only the case
 of success.
+
+## Writing large tests
+
+Every check is one more way to the cleanup, so a long `main()` is what provers
+get lost in. Move its parts to functions with contracts and keep the objective
+in `main()`: a ghost counter of passed checks tells that all of them are done.
+
+    //@ ghost int te_fc_checked;
+
+    /*@ requires te_fc_jump == 0 && te_fc_checked < INT_MAX;
+        assigns te_fc_jump, te_fc_checked;
+        ensures te_fc_jump == 0;
+        ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
+
+Say at `cleanup` what is still to be released, see `np_with_destroy`:
+
+    /*@ assert owned: (factory == \null || te_fc_factories_live(factory)) &&
+          te_fc_factories_owed == (factory == \null ? 0 : 1); */
+
+With two objects of one kind repeat it after the first is released.
+If provers still lose a factory, tell them which one it is: they have to know
+that it is not a job, `te_fc_factory_nth(factory, 0)`. If an application is
+lost when another one is destroyed, say `te_fc_app_nth(app, 0)`. For the same
+reason a function which gets a pointer and writes to static data has to demand
+that they are `\separated()`.
+
+Put big options and reports to static variables rather than to `main()`, and
+set them after `TEST_START`.
+
+Compare `double` in annotations with `\gt_double()` and the like: `>` is for
+real numbers there, so it is another thing if a value is not a number.
+
+The places that a loop assigns are found out after the loop. If one of them
+goes through a pointer which is in memory, like `ctx->dest->ptr`, name the
+pointer with `\at(ctx->dest, Pre)`, see `te_fc_json_loop_assigns`.
+
+When a block ends, its variables are gone, and WP does not know that strings
+made in the block were not there. So free a string in the function which uses
+it rather than keep it for the next one.
+
+What a function of a thread demands is to be asserted before
+`pthread_create()`, see `rs_threads_sr`.
+
+## Writing mocks
+
+Include another mock as `<header.h>`: GCC looks for `"header.h"` in the
+directory of the mock first, and then `#include_next` skips the real one.
+WP does not support unions, so `te_json.h` and `tapi_dcb.h` turn them into
+structures: it is right as long as one field of a union is used. An inline
+function of TE without a contract stops WP: rename it while the header is
+included and declare one with a contract.
+If a pointer may be `NULL`, `assigns *ptr` spoils what is known about other
+memory, write `assigns ptr[0 .. (ptr == \null ? -1 : 0)]`. A macro with a
+statement expression, like `TE_RC()`, right in `return` inside `switch` cannot
+be proved: return after the `switch`.
 
 ## Tests of the library itself
 
@@ -254,7 +293,8 @@ are `vm` from `suites/selftest/ts/cs`, `default_args`,
 - A function defined before `main()` and called from the cleanup is proved as if
   a jump leaves it, but there it goes on: check the results of calls in it.
 - `goto cleanup` in a test is refused, use `TEST_STOP`.
-- Memory is not tracked: neither `free()` twice nor a leak is found. Strings
+- Memory is not tracked: neither a leak nor `free()` twice nor use of memory
+  after it is found. Build the test with warnings and run it, too. Strings
   over a buffer of the caller (`TE_STRING_BUF_INIT()`) are not supported.
 - The contents of global variables and constant tables are not known to WP.
 - Contracts are trusted: that TAPI does what they say is not proved. Those of
