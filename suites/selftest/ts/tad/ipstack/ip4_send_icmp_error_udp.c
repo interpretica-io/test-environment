@@ -22,6 +22,8 @@
  * @param sock_hwaddr   CSAP remote MAC address
  * @param type          ICMP message's type
  * @param code          ICMP message's code
+ * @param exp_errno     Expected error of the socket, or @c EOK if
+ *                      the message should not be reported to it
  *
  * @par Scenario:
  *
@@ -32,11 +34,11 @@
  * -# Check that UDP socket has socket error appropriate to
  *    the sent error message.
  * -# Check that socket error was reset by getsockopt() call.
- * -# Call recvmsg() with flag MSG_ERRQUEUE to receive
- *    ICMP error message via socket.
+ * -# If an error is expected, call recvmsg() with flag MSG_ERRQUEUE
+ *    to receive ICMP error message via socket.
  * -# Check received message to have the same IP/port, type and code
  *    fields as sent message has.
- * -# Call recvmsg() again to make sure that socket has
+ * -# Call recvmsg() to make sure that socket has
  *    no messages else.
  * -# Destroy CSAP and close socket
  *
@@ -461,10 +463,12 @@ main(int argc, char *argv[])
     check_so_error(pco, recv_socket, exp_errno);
     /* The previous call resets the error */
     check_so_error(pco, recv_socket, 0);
-    check_icmp_error(pco, recv_socket, csap_addr, type, code, exp_errno);
+    if (exp_errno != RPC_EOK)
+        check_icmp_error(pco, recv_socket, csap_addr, type, code, exp_errno);
     check_no_errors(pco, recv_socket);
 
-    /*@ assert objective: te_fc_checked == 4; */
+    /*@ assert objective:
+          te_fc_checked == (exp_errno != RPC_EOK ? 4 : 3); */
     TEST_SUCCESS;
 
 cleanup:

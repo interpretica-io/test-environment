@@ -236,7 +236,11 @@
             <value>EHOSTUNREACH</value>
             <value>EHOSTUNREACH</value>
             <value>EHOSTUNREACH</value>
-            <value>EHOSTUNREACH</value>
+            <!--
+              Fragment reassembly time exceeded (11/1): Linux does not
+              report it to sockets, see icmp_unreach()
+            -->
+            <value>EOK</value>
           </arg>
         </run>
       </session>
