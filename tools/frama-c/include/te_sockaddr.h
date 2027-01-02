@@ -10,8 +10,8 @@
 
 #include_next "te_sockaddr.h"
 
-#include "te_framac.h"
-#include "te_string.h"
+#include <te_framac.h>
+#include <te_string.h>
 
 /** Addresses which TAPI returned */
 extern struct sockaddr_storage te_fc_addrs[TE_FC_MAX];
@@ -78,11 +78,32 @@ extern int te_fc_sockaddrcmp_rc;
 extern int te_sockaddrcmp(const struct sockaddr *a1, socklen_t a1len,
                           const struct sockaddr *a2, socklen_t a2len);
 
+/* Without it WP forgets all it knows after a call */
+/*@ requires \valid_read(addr);
+    assigns \nothing; */
+static inline uint16_t te_sockaddr_get_port(const struct sockaddr *addr);
+
+/* NULL is for an unknown address family */
+/*@ requires \valid_read(addr);
+    assigns \nothing; */
+extern void *te_sockaddr_get_netaddr(const struct sockaddr *addr);
+
+/*@ requires net_addr != \null;
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern const char *te_sockaddr_netaddr_to_string(int af,
+                                                 const void *net_addr);
+
 #include <arpa/inet.h>
 
 /*@ requires te_fc_str(cp);
     requires \valid(inp);
     assigns *inp; */
 extern int inet_aton(const char *cp, struct in_addr *inp);
+
+/*@ requires \valid_read(addr);
+    assigns \nothing;
+    ensures \result == \null || te_fc_result_str(\result); */
+extern char *te_ip2str(const struct sockaddr *addr);
 
 #endif /* !__TE_FC_SOCKADDR_H__ */

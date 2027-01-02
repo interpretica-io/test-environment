@@ -10,8 +10,8 @@
 
 #include_next "tapi_cfg_phy.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
     requires \valid(state);
@@ -22,13 +22,15 @@ extern te_errno tapi_cfg_phy_state_get(const char *ta, const char *if_name,
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
     requires \valid(state);
     assigns *state, te_fc_cfg_state; */
-extern te_errno tapi_cfg_phy_autoneg_oper_get(const char *ta, const char *if_name,
+extern te_errno tapi_cfg_phy_autoneg_oper_get(const char *ta,
+                                              const char *if_name,
                                 int *state);
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
     requires \valid(state);
     assigns *state, te_fc_cfg_state; */
-extern te_errno tapi_cfg_phy_duplex_oper_get(const char *ta, const char *if_name,
+extern te_errno tapi_cfg_phy_duplex_oper_get(const char *ta,
+                                             const char *if_name,
                                 int *state);
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
@@ -39,17 +41,20 @@ extern te_errno tapi_cfg_phy_speed_oper_get(const char *ta, const char *if_name,
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
     assigns te_fc_cfg_state; */
-extern te_errno tapi_cfg_phy_autoneg_admin_set(const char *ta, const char *if_name,
+extern te_errno tapi_cfg_phy_autoneg_admin_set(const char *ta,
+                                               const char *if_name,
                                 int state);
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
     assigns te_fc_cfg_state; */
-extern te_errno tapi_cfg_phy_duplex_admin_set(const char *ta, const char *if_name,
+extern te_errno tapi_cfg_phy_duplex_admin_set(const char *ta,
+                                              const char *if_name,
                                 int state);
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
     assigns te_fc_cfg_state; */
-extern te_errno tapi_cfg_phy_speed_admin_set(const char *ta, const char *if_name,
+extern te_errno tapi_cfg_phy_speed_admin_set(const char *ta,
+                                             const char *if_name,
                                 int speed);
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);

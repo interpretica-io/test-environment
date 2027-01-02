@@ -10,9 +10,9 @@
 
 #include_next "tapi_rpc_dirent.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
-#include "rcf_rpc.h"
+#include <rcf_rpc.h>
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires te_fc_str(path);
@@ -23,12 +23,17 @@
 extern rpc_dir_p rpc_opendir(rcf_rpc_server *rpcs, const char *path);
 #define rpc_opendir(args_...) TE_FC_CALL(rpc_opendir(args_))
 
+/** How many entries are not read yet: a variant of loops */
+extern unsigned int te_fc_dir_left;
+
 /* NULL is the end of the directory and not an error */
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires valid_dir: dirp != RPC_NULL;
-    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump;
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            te_fc_dir_left;
     ensures \result == \null ||
       (\valid(\result) && te_fc_str(\result->d_name));
+    ensures \result != \null ==> te_fc_dir_left < \old(te_fc_dir_left);
     ensures te_fc_rpcs_strict(rpcs); */
 extern rpc_dirent *rpc_readdir(rcf_rpc_server *rpcs, rpc_dir_p dirp);
 #define rpc_readdir(args_...) TE_FC_CALL(rpc_readdir(args_))

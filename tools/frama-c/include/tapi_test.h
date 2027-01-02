@@ -10,7 +10,7 @@
 
 #include_next "tapi_test.h"
 
-#include "te_framac_all.h"
+#include <te_framac_all.h>
 
 /*@ assigns te_fc_jump, te_fc_passed,
             te_fc_rpcs_num, te_fc_rpcs_owed,
@@ -177,6 +177,13 @@ extern uintmax_t test_get_value_bin_unit_param(int argc, char **argv,
 #define test_get_value_bin_unit_param(args_...) \
     TE_FC_CALL(test_get_value_bin_unit_param(args_))
 
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern te_optional_uintmax_t test_get_opt_value_bin_unit_param(
+                                int argc, char **argv, const char *name);
+#define test_get_opt_value_bin_unit_param(args_...) \
+    TE_FC_CALL(test_get_opt_value_bin_unit_param(args_))
+
 /*
  * Values of all lists are here. They are never changed, neither by the
  * mocks nor, as they can only be read, by a test.
@@ -216,6 +223,50 @@ extern char **te_fc_list(int len);
         te_fc_len_;                                     \
     })
 
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0 ==> \is_finite(\result); */
+extern double test_get_value_unit_param(int argc, char **argv,
+                                        const char *name);
+#define test_get_value_unit_param(args_...) \
+    TE_FC_CALL(test_get_value_unit_param(args_))
+
+/* Optional parameters: whether there is a value is not known */
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern te_optional_uint_t test_get_opt_uint_param(
+                int argc, char **argv, const char *name);
+#define test_get_opt_uint_param(args_...) \
+    TE_FC_CALL(test_get_opt_uint_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern te_optional_uintmax_t test_get_opt_uint64_param(
+                int argc, char **argv, const char *name);
+#define test_get_opt_uint64_param(args_...) \
+    TE_FC_CALL(test_get_opt_uint64_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern te_optional_double_t test_get_opt_double_param(
+                int argc, char **argv, const char *name);
+#define test_get_opt_double_param(args_...) \
+    TE_FC_CALL(test_get_opt_double_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern te_optional_double_t test_get_opt_value_unit_param(
+                int argc, char **argv, const char *name);
+#define test_get_opt_value_unit_param(args_...) \
+    TE_FC_CALL(test_get_opt_value_unit_param(args_))
+
+/*@ requires te_fc_str(name);
+    assigns te_fc_jump; */
+extern te_bool3 test_get_opt_bool3_param(
+                int argc, char **argv, const char *name);
+#define test_get_opt_bool3_param(args_...) \
+    TE_FC_CALL(test_get_opt_bool3_param(args_))
+
 /** What tapi_test_check_expected_result() compares */
 /*@ axiomatic te_fc_expected_results {
       predicate te_fc_as_expected_by_value{L}(integer error_module,
@@ -243,6 +294,13 @@ extern tapi_test_expected_result te_fc_expected_result(void);
 extern bool tapi_test_check_expected_result(
                 const tapi_test_expected_result *expected,
                 te_errno rc, const char *output);
+
+/*@ requires \valid_read(expected);
+    requires expected->output == \null || te_fc_str(expected->output);
+    assigns \nothing; */
+extern bool tapi_test_check_expected_int_result(
+                const tapi_test_expected_result *expected,
+                te_errno rc, intmax_t ival);
 
 /* How many values there are is not promised */
 /*@ requires \valid(vec);

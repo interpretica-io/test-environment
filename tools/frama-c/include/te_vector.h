@@ -10,6 +10,8 @@
 
 /* These are inline functions, get them out of the way */
 #define te_vec_size te_fc_real_te_vec_size
+#define te_vec_get_immutable te_fc_real_te_vec_get_immutable
+#define te_vec_get_mutable te_fc_real_te_vec_get_mutable
 #define te_vec_get_safe_immutable te_fc_real_te_vec_get_safe_immutable
 #define te_vec_get_safe_mutable te_fc_real_te_vec_get_safe_mutable
 #define te_vec_append_array_safe te_fc_real_te_vec_append_array_safe
@@ -22,6 +24,8 @@
 #define te_vec_search te_fc_real_te_vec_search
 #include_next "te_vector.h"
 #undef te_vec_size
+#undef te_vec_get_immutable
+#undef te_vec_get_mutable
 #undef te_vec_get_safe_immutable
 #undef te_vec_get_safe_mutable
 #undef te_vec_append_array_safe
@@ -33,7 +37,7 @@
 #undef te_vec_transfer_append
 #undef te_vec_search
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*
  * A destructor of elements may change something. If it does, the test is to
@@ -55,6 +59,20 @@
     ensures vec->data.len != 0 ==>
       \result == vec->data.len / vec->element_size; */
 extern size_t te_vec_size(const te_vec *vec);
+
+/*@ requires \valid_read(vec) && vec->element_size > 0;
+    requires in_range: (index + 1) * vec->element_size <= vec->data.len;
+    assigns \nothing;
+    ensures \result != \null;
+    ensures \valid((char *)\result + (0 .. vec->element_size - 1)); */
+extern const void *te_vec_get_immutable(const te_vec *vec, size_t index);
+
+/*@ requires \valid_read(vec) && vec->element_size > 0;
+    requires in_range: (index + 1) * vec->element_size <= vec->data.len;
+    assigns \nothing;
+    ensures \result != \null;
+    ensures \valid((char *)\result + (0 .. vec->element_size - 1)); */
+extern void *te_vec_get_mutable(te_vec *vec, size_t index);
 
 /*@ requires \valid_read(vec);
     requires vec->element_size == element_size && element_size > 0;
@@ -98,7 +116,7 @@ extern void te_vec_reset(te_vec *vec);
 
 /*@ requires \valid(vec);
     assigns vec->data.ptr, vec->data.size, vec->data.len;
-    ensures vec->data.len == 0; */
+    ensures vec->data.ptr == \null && vec->data.len == 0; */
 extern void te_vec_free(te_vec *vec);
 #define te_vec_free(vec_) \
     (TE_FC_VEC_DESTROY(), te_vec_free(vec_))

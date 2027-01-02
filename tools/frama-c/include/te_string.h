@@ -13,15 +13,21 @@
 #define te_string_value te_fc_real_te_string_value
 #define te_string_cut te_fc_real_te_string_cut
 #define te_string_cut_beginning te_fc_real_te_string_cut_beginning
+#define te_substring_invalidate te_fc_real_te_substring_invalidate
+#define te_substring_is_valid te_fc_real_te_substring_is_valid
+#define te_substring_past_end te_fc_real_te_substring_past_end
 #include_next "te_string.h"
+#undef te_substring_invalidate
+#undef te_substring_is_valid
+#undef te_substring_past_end
 #undef te_string_cut
 #undef te_string_cut_beginning
 #undef te_string_reset
 #undef te_string_move
 #undef te_string_value
 
-#include "te_framac.h"
-#include "te_vector.h"
+#include <te_framac.h>
+#include <te_vector.h>
 
 /**
  * An initialised string with memory of its own. Strings over a buffer of
@@ -273,5 +279,152 @@ extern te_errno te_string_append_shell_arg_as_is(te_string *str,
     ensures str->ptr != \null ==> te_fc_string_set(str) &&
       \valid_read(str->ptr + (0 .. str->len)); */
 extern void te_string_chop(te_string *str, const char *trail);
+
+/** A substring, the string itself may be read only */
+#define te_fc_substring(s_) \
+    (\valid(s_) && \valid_read((s_)->base) && \
+     ((s_)->base->ptr == \null || te_fc_str((s_)->base->ptr)))
+
+/** A substring of a string which can be changed */
+#define te_fc_substring_rw(s_) \
+    (\valid(s_) && te_fc_string((s_)->base) && \
+     \separated((s_), (s_)->base))
+
+/**
+ * What a function for substrings returned last. What it has to be is not
+ * promised, since there is a test of it.
+ */
+extern long long te_fc_substring_res;
+
+/*@ requires te_fc_substring(substr);
+    assigns substr->start, substr->len; */
+extern void te_substring_invalidate(te_substring_t *substr);
+
+/*@ requires te_fc_substring(substr);
+    assigns te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern bool te_substring_is_valid(const te_substring_t *substr);
+
+/*@ requires te_fc_substring(substr);
+    assigns te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern bool te_substring_past_end(const te_substring_t *substr);
+
+/*@ requires te_fc_substring(substr);
+    requires te_fc_substring(substr2);
+    assigns te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern int te_substring_compare(const te_substring_t *substr,
+                                const te_substring_t *substr2);
+
+/*@ requires te_fc_substring(substr);
+    requires str == \null || te_fc_str(str);
+    assigns te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern int te_substring_compare_str(const te_substring_t *substr,
+                                    const char *str);
+
+/*@ requires te_fc_substring(substr);
+    requires te_fc_str(str);
+    assigns substr->start, substr->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern bool te_substring_find(te_substring_t *substr,
+                              const char *str);
+
+/*@ requires te_fc_substring(substr);
+    requires te_fc_str(cset);
+    assigns substr->start, substr->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern char te_substring_span(te_substring_t *substr,
+                              const char *cset,
+                              bool inverted);
+
+/*@ requires te_fc_substring(substr);
+    assigns substr->start, substr->len; */
+extern size_t te_substring_skip(te_substring_t *substr,
+                                char skip,
+                                size_t at_most);
+
+/*@ requires te_fc_substring(substr);
+    requires te_fc_str(prefix);
+    assigns substr->start, substr->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern bool te_substring_strip_prefix(te_substring_t *substr,
+                                      const char *prefix);
+
+/*@ requires te_fc_substring(substr);
+    requires te_fc_str(suffix);
+    assigns substr->start, substr->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern bool te_substring_strip_suffix(te_substring_t *substr,
+                                      const char *suffix);
+
+/*@ requires te_fc_substring(substr);
+    requires \valid(suffix_val);
+    assigns substr->start, substr->len, te_fc_substring_res,
+            *suffix_val;
+    ensures \result == te_fc_substring_res; */
+extern bool te_substring_strip_uint_suffix(te_substring_t *substr,
+                                           uintmax_t *suffix_val);
+
+/*@ requires te_fc_substring(substr);
+    assigns substr->start, substr->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res; */
+extern bool te_substring_advance(te_substring_t *substr);
+
+/* WP does not use contracts of variadic functions */
+/*@ requires te_fc_substring_rw(substr);
+    requires fmt == \null || te_fc_str(fmt);
+    assigns substr->start, substr->len, substr->base->ptr,
+            substr->base->size, substr->base->len;
+    ensures te_fc_string_set(substr->base) &&
+      \valid_read(substr->base->ptr + (0 .. substr->base->len)); */
+extern size_t te_fc_substring_modify(te_substring_t *substr,
+                                     te_substring_mod_op op,
+                                     const char *fmt);
+#define te_substring_modify(substr_, op_, fmt_, args_...) \
+    te_fc_substring_modify(substr_, op_, fmt_)
+
+/*@ requires te_fc_substring_rw(substr);
+    assigns substr->start, substr->len, substr->base->ptr,
+            substr->base->size, substr->base->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res;
+    ensures te_fc_string_set(substr->base) &&
+      \valid_read(substr->base->ptr + (0 .. substr->base->len)); */
+extern bool te_substring_insert_sep(te_substring_t *substr,
+                                    char sep,
+                                    bool at_bol);
+
+/*@ requires te_fc_substring_rw(substr);
+    requires te_fc_substring(src);
+    requires \separated(substr->base, src->base) && \separated(substr, src);
+    assigns substr->start, substr->len, substr->base->ptr,
+            substr->base->size, substr->base->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res;
+    ensures te_fc_string_set(substr->base) &&
+      \valid_read(substr->base->ptr + (0 .. substr->base->len)); */
+extern bool te_substring_copy(te_substring_t *substr,
+                              const te_substring_t *src,
+                              te_substring_mod_op op);
+
+/*@ requires te_fc_string(str);
+    requires te_fc_str(new) && te_fc_str(old);
+    assigns str->ptr, str->size, str->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res;
+    ensures \old(str->ptr) != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern bool te_string_replace_substring(te_string *str,
+                                        const char *new,
+                                        const char *old);
+
+/*@ requires te_fc_string(str);
+    requires te_fc_str(new) && te_fc_str(old);
+    assigns str->ptr, str->size, str->len, te_fc_substring_res;
+    ensures \result == te_fc_substring_res;
+    ensures \old(str->ptr) != \null ==> te_fc_string_set(str) &&
+      \valid_read(str->ptr + (0 .. str->len)); */
+extern size_t te_string_replace_all_substrings(te_string *str,
+                                               const char *new,
+                                               const char *old);
 
 #endif /* !__TE_FC_STRING_H__ */

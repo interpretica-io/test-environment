@@ -13,9 +13,9 @@
 #include <stdio.h>
 #include <errno.h>
 
-#include "te_framac.h"
+#include <te_framac.h>
 
-#include "te_string.h"
+#include <te_string.h>
 
 /* On success there is a string, though it may be empty */
 /*@ requires initialised: te_fc_string_init(dest);
@@ -164,6 +164,12 @@ extern size_t te_fc_file_left;
 extern FILE *te_fc_fopen(const char *path, const char *mode);
 #define fopen(path_, mode_) te_fc_fopen(path_, mode_)
 
+/* What is in a stream is not modelled, only how much is left in it */
+/*@ requires \valid(stream);
+    assigns te_fc_file_left, errno; */
+extern void te_fc_rewind(FILE *stream);
+#define rewind(stream_) te_fc_rewind(stream_)
+
 /*@ requires \valid(stream);
     requires \valid((char *)ptr + (0 .. size * nmemb - 1));
     requires bytes_only: size == 1;
@@ -173,5 +179,12 @@ extern FILE *te_fc_fopen(const char *path, const char *mode);
     ensures te_fc_file_left == \old(te_fc_file_left) - \result; */
 extern size_t te_fc_fread(void *ptr, size_t size, size_t nmemb, FILE *stream);
 #define fread(args_...) te_fc_fread(args_)
+
+/*@ requires te_fc_str(path) && bufsize > 0;
+    requires \valid(buffer + (0 .. bufsize - 1));
+    assigns buffer[0 .. bufsize - 1];
+    ensures \result == 0 ==> te_fc_str(buffer); */
+extern te_errno te_file_read_text(const char *path, char *buffer,
+                                  size_t bufsize);
 
 #endif /* !__TE_FC_TE_FILE_H__ */

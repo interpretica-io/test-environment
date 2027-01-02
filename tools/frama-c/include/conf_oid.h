@@ -10,7 +10,7 @@
 
 #include_next "conf_oid.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /** What cfg_oid_match() returned last */
 extern bool te_fc_oid_matched;
@@ -19,6 +19,21 @@ extern bool te_fc_oid_matched;
     assigns \nothing;
     ensures \result == \null || \valid(\result); */
 extern cfg_oid *cfg_convert_oid_str(const char *oid);
+
+/* Names of instances belong to the identifier, they are strings */
+/*@ requires \valid_read(oid);
+    requires in_range: oid->inst && i < oid->len;
+    assigns \nothing;
+    ensures te_fc_result_str(\result); */
+extern char *te_fc_oid_inst_name(const cfg_oid *oid, unsigned int i);
+#undef CFG_OID_GET_INST_NAME
+#define CFG_OID_GET_INST_NAME(oid_, i_) te_fc_oid_inst_name(oid_, i_)
+
+/* Without it WP forgets all it knows after a call */
+/*@ requires \valid_read(oid);
+    assigns \nothing;
+    ensures oid->inst && i < oid->len ==> te_fc_result_str(\result); */
+static inline char *cfg_oid_inst_subid(cfg_oid *oid, unsigned int i);
 
 /*@ requires oid == \null || \valid(oid);
     assigns \nothing; */

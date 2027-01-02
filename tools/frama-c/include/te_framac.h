@@ -511,6 +511,31 @@ extern int te_fc_rand_range(int min, int max);
 extern int te_fc_rand(void);
 #define rand() te_fc_rand()
 
+/* Only arrays of intmax_t are sorted by tests. The order is not promised. */
+/*@ requires num == 0 || \valid(base + (0 .. num - 1));
+    requires size == sizeof(*base);
+    assigns base[0 .. num - 1]; */
+extern void te_fc_qsort(intmax_t *base, size_t num, size_t size,
+                        int (*compar)(const void *v1, const void *v2));
+#define qsort(args_...) te_fc_qsort(args_)
+
+/*
+ * Threads. What the function of a thread demands from its argument is not
+ * checked here, so the test should assert it before the call.
+ */
+#include <pthread.h>
+
+/*@ requires \valid(thread);
+    assigns *thread; */
+extern int te_fc_pthread_create(pthread_t *thread, const pthread_attr_t *attr,
+                                void *(*start_routine)(void *), void *arg);
+#define pthread_create(args_...) te_fc_pthread_create(args_)
+
+/*@ requires \valid(retval);
+    assigns *retval; */
+extern int te_fc_pthread_join(pthread_t thread, void **retval);
+#define pthread_join(args_...) te_fc_pthread_join(args_)
+
 /* It is an inline function with a huge switch */
 /*@ assigns \nothing;
     ensures err == 0 <==> \result == 0; */

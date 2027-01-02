@@ -10,9 +10,9 @@
 
 #include_next "tapi_job.h"
 
-#include "te_framac.h"
-#include "te_string.h"
-#include "rcf_rpc.h"
+#include <te_framac.h>
+#include <te_string.h>
+#include <rcf_rpc.h>
 
 /* The type is opaque for tests, so the model defines it */
 struct tapi_job_factory_t {
@@ -46,6 +46,14 @@ extern int te_fc_jobs_owed;
 #define te_fc_factory_usable(p_) \
     (te_fc_factories_live(p_) && \
      ((p_)->te_fc_rpcs == \null || te_fc_rpcs_live((p_)->te_fc_rpcs)))
+
+/** A factory is not created, or it is the one which is created n'th */
+#define te_fc_factory_nth(p_, n_) \
+    ((p_) == \null || (p_) == &te_fc_factories[n_])
+
+/** An application is not created, or its job is the one created n'th */
+#define te_fc_app_nth(app_, n_) \
+    ((app_) == \null || (app_)->job == &te_fc_jobs[n_])
 
 #define te_fc_job_usable(p_) \
     (te_fc_jobs_live(p_) && \
@@ -91,7 +99,8 @@ extern te_errno tapi_job_create(tapi_job_factory_t *factory,
 
 /*
  * A job with a name may be left running, tapi_job_recreate() finds it in
- * another test. So a test does not have to destroy it.
+ * another test, or it is stopped together with its RPC server. So a test does
+ * not have to destroy it.
  */
 /*@ requires factory_not_released: te_fc_factory_usable(factory);
     requires te_fc_str(program);

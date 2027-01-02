@@ -12,14 +12,23 @@
 
 #include_next "tapi_cfg_base.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /*@ requires te_fc_str(ta);
     assigns \nothing;
     ensures \result == \null || te_fc_result_str(\result); */
 extern char *tapi_cfg_base_get_ta_dir(const char *ta,
                                       tapi_cfg_base_ta_dir kind);
+
+/*@ requires te_fc_str(oid);
+    requires addr != \null;
+    requires cfg_hndl == \null || \valid(cfg_hndl);
+    assigns *cfg_hndl, te_fc_cfg_state; */
+extern te_errno tapi_cfg_base_add_net_addr(const char *oid,
+                                           const struct sockaddr *addr,
+                                           int prefix, bool set_bcast,
+                                           cfg_handle *cfg_hndl);
 
 /* The name of the host is not set */
 /*@ requires te_fc_str(ta);

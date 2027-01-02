@@ -10,8 +10,8 @@
 
 #include_next "conf_api.h"
 
-#include "te_framac.h"
-#include "te_sockaddr.h"
+#include <te_framac.h>
+#include <te_sockaddr.h>
 
 /*
  * The state of the Configurator tree. Every call that may change the tree
@@ -344,5 +344,52 @@ extern te_errno cfg_release_backup(char **name);
     assigns *(uint32_t *)val; */
 extern te_errno cfg_get_inst_name_type(cfg_handle handle, cfg_val_type type,
                                        cfg_inst_val *val);
+
+/*@ requires te_fc_str(pattern);
+    requires \valid(p_num) && \valid(p_set);
+    assigns *p_num, *p_set;
+    ensures \result != 0 ==> *p_num == \old(*p_num) &&
+      *p_set == \old(*p_set);
+    ensures \result == 0 && *p_num > 0 ==>
+      \valid_read(*p_set + (0 .. *p_num - 1)); */
+extern te_errno cfg_find_pattern(const char *pattern, unsigned int *p_num,
+                                 cfg_handle **p_set);
+
+/*@ requires \valid(name);
+    assigns *name;
+    ensures \result != 0 ==> *name == \old(*name);
+    ensures \result == 0 ==> te_fc_result_str(*name); */
+extern te_errno cfg_get_inst_name(cfg_handle handle, char **name);
+
+/*@ requires te_fc_str(fmt);
+    requires \valid(total);
+    assigns *total;
+    ensures *total >= 0; */
+extern te_errno te_fc_cfg_find_iter(const char *fmt, int *total);
+
+/* It calls the function itself, see tapi_cache_find() */
+#define cfg_find_pattern_iter_fmt(cb_func_, opaque_, fmt_, args_...) \
+    ({                                                              \
+        int te_fc_total_;                                           \
+        int te_fc_calls_ = 0;                                       \
+        te_errno te_fc_rc_ =                                        \
+            te_fc_cfg_find_iter(fmt_, &te_fc_total_);               \
+                                                                    \
+        /*@ loop invariant 0 <= te_fc_calls_;                       \
+            loop invariant te_fc_calls_ <= te_fc_total_;            \
+            loop invariant TE_FC_CB_INVARIANT;                      \
+            loop assigns te_fc_calls_, te_fc_rc_, TE_FC_CB_ASSIGNS; \
+            loop variant te_fc_total_ - te_fc_calls_; */            \
+        while (te_fc_rc_ == 0 && te_fc_calls_ < te_fc_total_)       \
+        {                                                           \
+            te_fc_rc_ = cb_func_(te_fc_cfg_handle(te_fc_calls_),    \
+                                 opaque_);                          \
+            te_fc_calls_++;                                         \
+        }                                                           \
+        te_fc_rc_;                                                  \
+    })
+
+/*@ assigns \nothing; */
+extern cfg_handle te_fc_cfg_handle(int i);
 
 #endif /* !__TE_FC_CONF_API_H__ */

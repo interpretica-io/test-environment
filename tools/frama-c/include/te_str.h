@@ -16,7 +16,7 @@
 #undef te_str_is_null_or_empty
 #undef te_str_empty_if_null
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires str == \null || te_fc_str(str);
     assigns \nothing;
@@ -120,5 +120,20 @@ extern size_t te_str_common_prefix(const char *str1, const char *str2);
     assigns *value; */
 extern te_errno te_strtoul(const char *str, int base,
                            unsigned long int *value);
+
+/*@ requires te_fc_str(str);
+    requires value == \null || \valid(value);
+    assigns value[0 .. (value == \null ? -1 : 0)]; */
+extern te_errno te_strtoui(const char *str, int base, unsigned int *value);
+
+/* The real one is an inline function without a contract */
+/*@ requires s1 == \null || te_fc_str(s1);
+    requires s2 == \null || te_fc_str(s2);
+    assigns \nothing;
+    ensures \result == 0 <==>
+      (s1 == \null && s2 == \null) ||
+      (s1 != \null && s2 != \null && te_fc_same_str(s1, s2)); */
+extern int te_fc_strcmp_null(const char *s1, const char *s2);
+#define strcmp_null(s1_, s2_) te_fc_strcmp_null(s1_, s2_)
 
 #endif /* !__TE_FC_TE_STR_H__ */
