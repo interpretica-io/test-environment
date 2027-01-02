@@ -14,7 +14,7 @@
 #undef te_is_valid_alloc
 #undef te_alloc_adjust_extent
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*
  * Memory is not tracked, see te_fc_free(). The contents is not known,

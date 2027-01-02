@@ -17,7 +17,7 @@
 #undef te_mi_logger_meas_graph_axis_add_name
 #undef te_mi_logger_meas_graph_axis_add_type
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /* The type is opaque for tests, so the model defines it */
 struct te_mi_logger {

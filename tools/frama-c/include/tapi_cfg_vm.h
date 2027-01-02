@@ -10,8 +10,8 @@
 
 #include_next "tapi_cfg_vm.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /* It is not checked that machines are deleted: it is only configuration */
 

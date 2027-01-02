@@ -10,8 +10,8 @@
 
 #include_next "tapi_cfg_key.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /* What becomes of keys is not promised, there is a test of it */
 /** What tapi_cfg_key_exists() returned last */

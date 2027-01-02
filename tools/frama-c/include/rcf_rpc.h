@@ -16,7 +16,7 @@
 #undef rcf_rpc_server_fork
 #undef rcf_rpc_server_thread_create
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /* The state of a server is kept in its field sid, tests do not use it */
 extern rcf_rpc_server te_fc_rpcs[TE_FC_MAX];

@@ -22,8 +22,8 @@
 #include_next "tapi_rpc_unistd.h"
 #undef rpc_read
 
-#include "te_framac.h"
-#include "rcf_rpc.h"
+#include <te_framac.h>
+#include <rcf_rpc.h>
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires te_fc_str(path);

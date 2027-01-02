@@ -12,7 +12,7 @@
 #include_next "tad_common.h"
 #undef calculate_checksum
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /* The sum of the data is not known, it is what tests check */
 /*@ requires \valid_read((char *)data + (0 .. length - 1));

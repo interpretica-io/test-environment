@@ -10,9 +10,9 @@
 
 #include_next "te_kvpair.h"
 
-#include "te_framac.h"
-#include "te_string.h"
-#include "te_vector.h"
+#include <te_framac.h>
+#include <te_string.h>
+#include <te_vector.h>
 
 /*
  * What is in the list is not modelled: a value from it may be any string

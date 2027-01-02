@@ -10,7 +10,7 @@
 
 #include_next "rcf_api.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires te_fc_str(ta_name);
     requires \valid(session);

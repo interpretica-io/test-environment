@@ -12,7 +12,7 @@
 #include_next "logger_api.h"
 #undef te_log_message
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires fmt_not_null: te_fc_str(fmt);
     assigns \nothing; */

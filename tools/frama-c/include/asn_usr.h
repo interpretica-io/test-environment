@@ -10,7 +10,7 @@
 
 #include_next "asn_usr.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /* That values are released is not tracked */
 /*@ assigns \nothing; */

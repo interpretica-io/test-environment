@@ -10,7 +10,7 @@
 
 #include_next "tapi_dns_zone_file.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires te_fc_str(ta);
     requires resource_records_n > 0;

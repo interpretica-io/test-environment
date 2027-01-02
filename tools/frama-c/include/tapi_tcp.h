@@ -10,8 +10,8 @@
 
 #include_next "tapi_tcp.h"
 
-#include "te_framac.h"
-#include "asn_usr.h"
+#include <te_framac.h>
+#include <asn_usr.h>
 
 /* Handles of connections are positive, so 0 is no connection */
 /*@ requires te_fc_str(agt) && te_fc_str(local_iface);

@@ -10,8 +10,8 @@
 
 #include_next "tapi_file.h"
 
-#include "te_framac.h"
-#include "te_string.h"
+#include <te_framac.h>
+#include <te_string.h>
 
 /*@ requires initialised: dest == \null || te_fc_string_init(dest);
     assigns dest->ptr, dest->size, dest->len;

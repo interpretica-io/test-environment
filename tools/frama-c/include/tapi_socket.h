@@ -10,8 +10,8 @@
 
 #include_next "tapi_socket.h"
 
-#include "te_framac.h"
-#include "rcf_rpc.h"
+#include <te_framac.h>
+#include <rcf_rpc.h>
 
 /*@ requires te_fc_str(ta_name);
     requires \valid_read((char *)sa) && \valid(tcp_csap);

@@ -10,7 +10,7 @@
 
 #include_next "te_timer.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*
  * What the calls return is not promised, even for a timer which is not

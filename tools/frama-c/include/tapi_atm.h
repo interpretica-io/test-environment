@@ -10,8 +10,8 @@
 
 #include_next "tapi_atm.h"
 
-#include "te_framac.h"
-#include "asn_usr.h"
+#include <te_framac.h>
+#include <asn_usr.h>
 
 /*@ requires \valid(csap_spec);
     requires device == \null || te_fc_str(device);

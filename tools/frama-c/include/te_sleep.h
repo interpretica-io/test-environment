@@ -23,7 +23,7 @@
 #undef te_motivated_usleep
 
 #include <limits.h>
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ assigns \nothing; */
 extern void te_sleep(unsigned int to_sleep);

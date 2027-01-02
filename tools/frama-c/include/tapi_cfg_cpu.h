@@ -10,8 +10,8 @@
 
 #include_next "tapi_cfg_cpu.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /* No agent has a million of CPUs, so numbers of jobs do not overflow */
 #define TE_FC_MAX_CPUS 1000000

@@ -10,7 +10,7 @@
 
 #include_next "te_log_stack.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires fmt_not_null: te_fc_str(fmt);
     assigns \nothing; */

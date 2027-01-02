@@ -10,8 +10,8 @@
 
 #include_next "tapi_ip4.h"
 
-#include "te_framac.h"
-#include "asn_usr.h"
+#include <te_framac.h>
+#include <asn_usr.h>
 
 /*@ requires te_fc_str(ta_name) && te_fc_str(eth_dev);
     requires loc_mac_addr == \null || \valid_read(loc_mac_addr + (0 .. 5));

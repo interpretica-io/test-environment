@@ -10,7 +10,7 @@
 
 #include_next "te_units.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /* What the value is, even if it is a number, is not promised */
 /*@ requires te_fc_str(str);

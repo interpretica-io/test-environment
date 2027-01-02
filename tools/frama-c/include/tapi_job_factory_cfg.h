@@ -10,8 +10,8 @@
 
 #include_next "tapi_job_factory_cfg.h"
 
-#include "te_framac.h"
-#include "tapi_job.h"
+#include <te_framac.h>
+#include <tapi_job.h>
 
 /*@ requires te_fc_str(ta);
     requires \valid(factory);

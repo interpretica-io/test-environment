@@ -10,8 +10,8 @@
 
 #include_next "tapi_rpc_signal.h"
 
-#include "te_framac.h"
-#include "rcf_rpc.h"
+#include <te_framac.h>
+#include <rcf_rpc.h>
 
 /* That the process is the right one is not promised */
 /*@ requires not_released: te_fc_rpcs_live(rpcs);

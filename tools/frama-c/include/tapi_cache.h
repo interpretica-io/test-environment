@@ -10,9 +10,9 @@
 
 #include_next "tapi_cache.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
-#include "te_sockaddr.h"
+#include <te_framac.h>
+#include <conf_api.h>
+#include <te_sockaddr.h>
 
 /*@ requires te_fc_str(method);
     requires te_fc_str(area);

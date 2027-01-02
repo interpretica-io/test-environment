@@ -23,7 +23,7 @@
 #undef te_make_printable_buf
 #undef te_make_printable_buf_by_len
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires min <= max;
     requires p_len == \null || \valid(p_len);

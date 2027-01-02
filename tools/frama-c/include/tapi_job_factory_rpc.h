@@ -10,9 +10,9 @@
 
 #include_next "tapi_job_factory_rpc.h"
 
-#include "te_framac.h"
-#include "rcf_rpc.h"
-#include "tapi_job.h"
+#include <te_framac.h>
+#include <rcf_rpc.h>
+#include <tapi_job.h>
 
 /*@ requires not_released: te_fc_rpcs_live(rpcs);
     requires \valid(factory);

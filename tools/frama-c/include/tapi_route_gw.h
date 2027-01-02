@@ -10,7 +10,7 @@
 
 #include_next "tapi_route_gw.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires te_fc_str(ta_src) && te_fc_str(ifname_src);
     requires ta_dest == \null || te_fc_str(ta_dest);

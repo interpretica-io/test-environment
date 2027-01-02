@@ -10,8 +10,8 @@
 
 #include_next "tapi_mem.h"
 
-#include "te_framac.h"
-#include "rcf_api.h"
+#include <te_framac.h>
+#include <rcf_api.h>
 
 /*@ assigns \nothing;
     ensures \result != \null;

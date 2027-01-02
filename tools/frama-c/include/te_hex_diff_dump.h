@@ -10,8 +10,8 @@
 
 #include_next "te_hex_diff_dump.h"
 
-#include "te_framac.h"
-#include "te_string.h"
+#include <te_framac.h>
+#include <te_string.h>
 
 /* What is in the dump is not promised, it is what tests check */
 /*@ requires \valid_read((const uint8_t *)expected + (0 .. exp_len - 1));

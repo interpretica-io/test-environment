@@ -10,8 +10,8 @@
 
 #include_next "tapi_ndn.h"
 
-#include "te_framac.h"
-#include "asn_usr.h"
+#include <te_framac.h>
+#include <asn_usr.h>
 
 /*@ requires \valid(obj_spec);
     requires te_fc_str(pdu_choice);

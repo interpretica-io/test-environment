@@ -10,7 +10,7 @@
 
 #include <regex.h>
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /** What the last regexec() returned */
 extern int te_fc_regexec_rc;

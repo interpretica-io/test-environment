@@ -10,9 +10,9 @@
 
 #include_next "te_expand.h"
 
-#include "te_framac.h"
-#include "te_string.h"
-#include "te_kvpair.h"
+#include <te_framac.h>
+#include <te_string.h>
+#include <te_kvpair.h>
 
 /* A part of the result may be there after a failure */
 /*@ requires te_fc_str(src);

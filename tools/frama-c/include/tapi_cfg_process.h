@@ -10,8 +10,8 @@
 
 #include_next "tapi_cfg_process.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /* What a process does is not known, it is what tests check */
 /*@ requires te_fc_str(ta) && te_fc_str(ps_name);

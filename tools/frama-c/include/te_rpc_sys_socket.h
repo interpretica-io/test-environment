@@ -10,7 +10,7 @@
 
 #include_next "te_rpc_sys_socket.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ assigns \nothing; */
 extern rpc_socket_addr_family addr_family_h2rpc(int addr_family);

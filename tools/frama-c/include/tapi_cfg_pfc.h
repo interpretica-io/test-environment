@@ -10,8 +10,8 @@
 
 #include_next "tapi_cfg_pfc.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /*@ requires te_fc_str(ta) && te_fc_str(if_name);
     requires \valid(present);

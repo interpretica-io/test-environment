@@ -10,8 +10,8 @@
 
 #include_next "tapi_memcached.h"
 
-#include "te_framac.h"
-#include "tapi_job.h"
+#include <te_framac.h>
+#include <tapi_job.h>
 
 /*
  * That the application is destroyed is not tracked. What it does is not

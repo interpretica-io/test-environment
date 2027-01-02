@@ -10,7 +10,7 @@
 
 #include_next "tapi_tad.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ requires te_fc_str(ta_name);
     requires created: handle != CSAP_INVALID_HANDLE;

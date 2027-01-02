@@ -10,7 +10,7 @@
 
 #include_next "tapi_jmp.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 #include "te_errno.h"
 
 #undef TAPI_JMP_DO

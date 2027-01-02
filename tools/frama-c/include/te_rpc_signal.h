@@ -10,7 +10,7 @@
 
 #include_next "te_rpc_signal.h"
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /*@ assigns \nothing;
     ensures te_fc_str(\result); */

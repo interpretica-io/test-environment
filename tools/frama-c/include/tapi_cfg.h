@@ -10,8 +10,8 @@
 
 #include_next "tapi_cfg.h"
 
-#include "te_framac.h"
-#include "conf_api.h"
+#include <te_framac.h>
+#include <conf_api.h>
 
 /*@ requires te_fc_str(agent);
     assigns te_fc_cfg_state; */

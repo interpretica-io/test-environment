@@ -12,7 +12,7 @@
 #include_next "te_enum.h"
 #undef te_enum_map_from_value
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /* What is mapped to what is not promised, there is a test of it */
 

@@ -18,8 +18,8 @@
 #undef te_ring_put_many
 #undef te_ring_get_many
 
-#include "te_framac.h"
-#include "te_vector.h"
+#include <te_framac.h>
+#include <te_vector.h>
 
 /* Destructors are called with TE_FC_VEC_DESTROY(), see te_vector.h */
 

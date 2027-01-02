@@ -10,8 +10,8 @@
 
 #include_next "tapi_rpc.h"
 
-#include "te_framac.h"
-#include "rcf_rpc.h"
+#include <te_framac.h>
+#include <rcf_rpc.h>
 
 /*@ requires \valid(answer);
     requires not_released: te_fc_rpcs_live(rpcs);

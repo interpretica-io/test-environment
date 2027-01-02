@@ -10,9 +10,9 @@
 
 #include_next "tapi_env.h"
 
-#include "te_framac.h"
-#include "rcf_rpc.h"
-#include "tapi_jmp.h"
+#include <te_framac.h>
+#include <rcf_rpc.h>
+#include <tapi_jmp.h>
 
 /*@ requires te_fc_str(cfg);
     requires \valid(env);

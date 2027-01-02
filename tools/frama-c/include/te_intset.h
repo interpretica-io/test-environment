@@ -21,7 +21,7 @@
 #undef te_charset_add_range
 #undef te_charset_remove_range
 
-#include "te_framac.h"
+#include <te_framac.h>
 
 /* What is in a set is not promised, there is a test of it */
 

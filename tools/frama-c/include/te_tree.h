@@ -10,8 +10,8 @@
 
 #include_next "te_tree.h"
 
-#include "te_framac.h"
-#include "te_kvpair.h"
+#include <te_framac.h>
+#include <te_kvpair.h>
 
 /*
  * What is in a tree is not modelled: any attribute has any value, and there
