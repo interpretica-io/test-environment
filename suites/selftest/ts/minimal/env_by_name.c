@@ -44,11 +44,12 @@
 
 #include "tapi_test.h"
 #include "tapi_env.h"
+#include "te_str.h"
 
 int
 main(int argc, char **argv)
 {
-    const char              prefix[] = "/net:net2/";
+    const char              *prefix = "/net:net2/";
     const tapi_env_if      *iut_if = NULL;
     const cfg_net_node_t   *node;
     char                   *oid = NULL;
@@ -63,9 +64,13 @@ main(int argc, char **argv)
     RING("Interface 'iut_if' is bound to %s", oid);
 
     TEST_STEP("Check that the node belongs to @c /net:net2");
-    if (strncmp(oid, prefix, strlen(prefix)) != 0)
+    if (te_str_strip_prefix(oid, prefix) == NULL)
+    {
+        /*@ assert defect: !te_fc_has_prefix(oid, prefix); */
         TEST_FAIL("Env net 'net2' is bound to %s, not to /net:net2", oid);
+    }
 
+    /*@ assert objective: te_fc_has_prefix(oid, prefix); */
     TEST_SUCCESS;
 
 cleanup:

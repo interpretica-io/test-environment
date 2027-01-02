@@ -15,7 +15,20 @@
                         <arg name="minlen" />
                         <arg name="maxlen" />
                         <arg name="block_size" />
-                        <arg name="binary_needle" />
+                        <arg name="binary_needle">FALSE</arg>
+                        <results>
+                            <result key="OL 14466" notes="ta_job cannot handle binary data" value="FAILED">
+                            </result>
+                            <result notes="Binary data around the needle may happen not to break the filter" value="PASSED">
+                            </result>
+                        </results>
+                    </iter>
+                    <iter result="PASSED">
+                        <arg name="env" />
+                        <arg name="minlen" />
+                        <arg name="maxlen" />
+                        <arg name="block_size" />
+                        <arg name="binary_needle">TRUE</arg>
                         <results>
                             <result key="OL 14466" notes="ta_job cannot handle binary data" value="FAILED">
                             </result>

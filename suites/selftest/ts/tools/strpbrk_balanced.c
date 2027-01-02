@@ -52,15 +52,25 @@ main(int argc, char **argv)
                                  escape == NULL ? '\0' : *escape,
                                  separator, &actual);
     if (!tapi_test_check_expected_result(&leftmost, status, actual))
+    {
+        /*@ assert defect: !te_fc_as_expected(&leftmost, status, actual); */
         TEST_VERDICT("Unexpected leftmost result");
+    }
+    //@ ghost te_errno left_rc = status;
+    //@ ghost const char *left = actual;
 
     TEST_STEP("Checking rightmost search");
     status = te_strpbrk_rev_balanced(input, *opening, *closing,
                                      escape == NULL ? '\0' : *escape,
                                      separator, &actual);
     if (!tapi_test_check_expected_result(&rightmost, status, actual))
+    {
+        /*@ assert defect: !te_fc_as_expected(&rightmost, status, actual); */
         TEST_VERDICT("Unexpected rightmost result");
+    }
 
+    /*@ assert objective: te_fc_as_expected(&leftmost, left_rc, left) &&
+          te_fc_as_expected(&rightmost, status, actual); */
     TEST_SUCCESS;
 
 cleanup:

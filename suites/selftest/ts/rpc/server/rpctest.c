@@ -21,25 +21,31 @@ main(int argc, char **argv)
 
     int s1, s2, s3;
 
-    tarpc_socket_in  in;
-    tarpc_socket_out out;
-
-    memset(&in, 0, sizeof(in));
-    memset(&out, 0, sizeof(out));
-
     TEST_START;
 
-    if (rcf_get_ta_list(ta, &len) != 0)
-        TEST_FAIL("rcf_get_ta_list() failed");
+    if ((rc = rcf_get_ta_list(ta, &len)) != 0)
+    {
+        /*@ assert defect: rc != 0; */
+        TEST_FAIL("rcf_get_ta_list() failed: %r", rc);
+    }
 
     if ((rc = rcf_rpc_server_create(ta, "Main", &srv1)) != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_FAIL("Cannot create server %r", rc);
+    }
 
     if ((rc = rcf_rpc_server_fork(srv1, "Forked", &srv2)) != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_FAIL("Cannot fork server %r", rc);
+    }
 
     if ((rc = rcf_rpc_server_thread_create(srv2, "Thread", &srv3)) != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_FAIL("Cannot create threadserver %r", rc);
+    }
 
     s1 = rpc_socket(srv1, RPC_PF_INET, RPC_SOCK_DGRAM, RPC_IPPROTO_UDP);
 
@@ -51,17 +57,16 @@ main(int argc, char **argv)
     rpc_close(srv2, s2);
     rpc_close(srv3, s3);
 
+    /*@ assert objective: s1 >= 0 && s2 >= 0 && s3 >= 0 &&
+          srv1 != srv2 && srv2 != srv3 && srv1 != srv3; */
     TEST_SUCCESS;
 
 cleanup:
-    if (srv3 != NULL && rcf_rpc_server_destroy(srv3) != 0)
-        ERROR("Cannot delete thread server");
+    CLEANUP_CHECK_RC(rcf_rpc_server_destroy(srv3));
 
-    if (srv2 != NULL && rcf_rpc_server_destroy(srv2) != 0)
-        ERROR("Cannot delete forked server");
+    CLEANUP_CHECK_RC(rcf_rpc_server_destroy(srv2));
 
-    if (srv1 != NULL && rcf_rpc_server_destroy(srv1) != 0)
-        ERROR("Cannot delete main server");
+    CLEANUP_CHECK_RC(rcf_rpc_server_destroy(srv1));
 
     TEST_END;
 }

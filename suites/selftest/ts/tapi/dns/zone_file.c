@@ -99,7 +99,8 @@ main(int argc, char **argv)
 
     TEST_STEP("Create zone file");
     addr_sin.sin_family = AF_INET;
-    inet_aton(addr, &addr_sin.sin_addr);
+    if (inet_aton(addr, &addr_sin.sin_addr) == 0)
+        TEST_STOP;
 
     te_string_append(&primary_name_server, "%s.%s", primary, domain);
     te_string_append(&hostmaster_email, "%s.%s", hostmaster, domain);
@@ -130,19 +131,27 @@ main(int argc, char **argv)
                                 .addr = (struct sockaddr *)&addr_sin
                             };
 
-    tapi_dns_zone_file_create(pco_iut->ta, resource, 3, NULL, NULL, &zone_file);
+    CHECK_RC(tapi_dns_zone_file_create(pco_iut->ta, resource, 3, NULL, NULL,
+                                       &zone_file));
     rc = tapi_file_read_ta(pco_iut->ta, zone_file, &recieved_zone_file_data);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to read zone file");
+    }
 
     TEST_STEP("Check zone file");
     if (!te_str_is_equal_nospace(recieved_zone_file_data,
                                  expected_zone_file_data))
     {
+        /*@ assert defect: !te_fc_same_nospace(recieved_zone_file_data,
+                                               expected_zone_file_data); */
         TEST_VERDICT("Generaged zone file doesn't match, recieved: \n\"%s\"",
                      recieved_zone_file_data);
     }
 
+    /*@ assert objective: te_fc_same_nospace(recieved_zone_file_data,
+                                             expected_zone_file_data); */
     TEST_SUCCESS;
 
 cleanup:
@@ -150,7 +159,8 @@ cleanup:
     te_string_free(&primary_name_server);
     te_string_free(&hostmaster_email);
     free(recieved_zone_file_data);
-    CLEANUP_CHECK_RC(tapi_dns_zone_file_destroy(pco_iut->ta, zone_file));
+    if (zone_file != NULL)
+        CLEANUP_CHECK_RC(tapi_dns_zone_file_destroy(pco_iut->ta, zone_file));
     free(zone_file);
 
     TEST_END;

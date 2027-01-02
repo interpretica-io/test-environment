@@ -5,6 +5,8 @@
  * Copyright (C) 2004-2022 OKTET Labs Ltd. All rights reserved.
  */
 
+/* frama-c: -t */
+
 #define TE_TEST_NAME  "tc_actualize_sub"
 
 #include "te_defs.h"
@@ -14,6 +16,8 @@
 
 #define WORKAREA "foo/bar"
 
+/*@ requires te_fc_str(method) && te_fc_str(oid);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_common(const char *method, const char *oid, void *opaque)
 {
@@ -38,6 +42,8 @@ cb_common(const char *method, const char *oid, void *opaque)
                                     "/qux:%s", method);
 }
 
+/*@ requires te_fc_str(oid);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m1(const char *oid, void *opaque)
 {
@@ -46,6 +52,8 @@ cb_m1(const char *oid, void *opaque)
     return cb_common("m1", oid, opaque);
 }
 
+/*@ requires te_fc_str(oid);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m2(const char *oid, void *opaque)
 {
@@ -54,6 +62,8 @@ cb_m2(const char *oid, void *opaque)
     return cb_common("m2", oid, opaque);
 }
 
+/*@ requires te_fc_str(oid);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m3(const char *oid, void *opaque)
 {
@@ -71,6 +81,8 @@ static const struct {
     { .method = "m3", .cb_func = cb_m3 },
 };
 
+/*@ requires te_fc_str(area);
+    assigns te_fc_jump, te_fc_cfg_state; */
 static void
 create_area(const char *area)
 {
@@ -103,18 +115,31 @@ main(int argc, char **argv)
     TEST_GET_STRING_LIST_PARAM(methods, num_methods);
 
     TEST_STEP("Register all supported methods on area");
+    /*@ loop invariant 0 <= i <= sizeof(cbs) / sizeof(cbs[0]);
+        loop assigns i, te_fc_jump;
+        loop variant sizeof(cbs) / sizeof(cbs[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(cbs); i++)
     {
+        /*@ assert rows: i == 0 || i == 1 || i == 2; */
         RING("Register method '%s' on area '%s'", cbs[i].method, WORKAREA);
         CHECK_RC(tapi_cache_register(cbs[i].method, WORKAREA, cbs[i].cb_func));
     }
 
     TEST_STEP("Actualize an area");
+    /*@ loop invariant 0 <= i <= num_areas;
+        loop assigns i, j, k, te_fc_jump, te_fc_cfg_state;
+        loop variant num_areas - i; */
     for (i = 0; i < num_areas; i++)
     {
         create_area(areas[i]);
+        /*@ loop invariant 0 <= j <= num_subinstances;
+            loop assigns j, k, te_fc_jump, te_fc_cfg_state;
+            loop variant num_subinstances - j; */
         for (j = 0; j < num_subinstances; j++)
         {
+            /*@ loop invariant 0 <= k <= num_methods;
+                loop assigns k, te_fc_jump, te_fc_cfg_state;
+                loop variant num_methods - k; */
             for (k = 0; k < num_methods; k++)
             {
                 RING("Actualize area '%s:%s' with method '%s'",
@@ -125,6 +150,7 @@ main(int argc, char **argv)
         }
     }
 
+    /*@ assert objective: i == num_areas; */
     TEST_SUCCESS;
 
 cleanup:

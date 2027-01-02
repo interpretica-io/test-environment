@@ -50,6 +50,7 @@
                                                             \
         if (cur_val != exp_val)                             \
         {                                                   \
+            /*@ assert defect: cur_val != exp_val; */       \
             TEST_FAIL("Value of '/agent:%s%s:' is '%u', "   \
                       "but should be '%u'",                 \
                       (ta), (oid), cur_val, exp_val);       \
@@ -66,6 +67,11 @@
  * @param[out] new_value    New value to set (@p old_value + @c 1).
  * @param[out] cur_value    Save the current value after the change.
  */
+/*@ requires te_fc_str(ta) && te_fc_str(oid_name);
+    requires \valid(old_value) && \valid(new_value) && \valid(cur_value);
+    requires \separated(old_value, new_value, cur_value);
+    assigns *old_value, *new_value, *cur_value, te_fc_jump, te_fc_cfg_state;
+    ensures changed: *new_value != *old_value && *cur_value == *new_value; */
 static void
 cfg_change_value(const char *ta, const char *oid_name,
                  uint32_t *old_value, uint32_t *new_value, uint32_t *cur_value)
@@ -80,6 +86,7 @@ cfg_change_value(const char *ta, const char *oid_name,
 
     if (*new_value != *cur_value)
     {
+        /*@ assert defect: *new_value != *cur_value; */
         TEST_VERDICT("Incorrect '/agent:%s%s:' value. "
                      "It should be '%u', but it's '%u'",
                      ta, oid_name, *new_value, *cur_value);
@@ -149,12 +156,18 @@ main(int argc, char *argv[])
     CHECK_VALUE(iut_cur_value, iut_old_value, pco_iut->ta, oid_name);
     CHECK_VALUE(tst_cur_value, tst_new_value, pco_tst->ta, oid_name);
 
+    /*@ assert objective: iut_new_value != iut_old_value &&
+          iut_cur_value == iut_old_value &&
+          tst_new_value != tst_old_value && tst_cur_value == tst_new_value; */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(cfg_restore_backup(backup));
-    CLEANUP_CHECK_RC(cfg_release_backup(&backup));
+    if (backup != NULL)
+    {
+        CLEANUP_CHECK_RC(cfg_restore_backup(backup));
+        CLEANUP_CHECK_RC(cfg_release_backup(&backup));
+    }
     free(backup);
 
     TEST_END;

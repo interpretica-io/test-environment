@@ -71,14 +71,18 @@ main(int argc, char *argv[])
     rc = rcf_trpoll(&csapd, 1, zero_timeout ? 0 : rand_range(1, 1000));
     if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_FAIL("rcf_trpoll() unexpectedly failed: %r", rc);
     }
     if (TE_RC_GET_ERROR(csapd.status) != TE_ETIMEDOUT)
     {
+        /*@ assert defect: te_fc_error(csapd.status) != TE_ETIMEDOUT; */
         TEST_FAIL("rcf_trpoll() with request set status to %r instead "
-                  "of %r", csapd.status, TE_ETADCSAPNOTEX);
+                  "of %r", csapd.status, TE_ETIMEDOUT);
     }
 
+    /*@ assert objective: rc == 0 &&
+          te_fc_error(csapd.status) == TE_ETIMEDOUT; */
     TEST_SUCCESS;
 
 cleanup:

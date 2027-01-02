@@ -73,7 +73,10 @@ main(int argc, char **argv)
 
     service = SLIST_FIRST(&services);
     if (service == NULL)
+    {
+        /*@ assert defect: services.slh_first == \null; */
         TEST_VERDICT("UPnP service with id=\"%s\" not found", service_id);
+    }
 
     /* Get Content Directory. */
 #if GET_FULL_TREE == 0
@@ -91,17 +94,28 @@ main(int argc, char **argv)
     CHECK_RC(tapi_upnp_resources_get_media_uri(&content,
                                                TAPI_UPNP_CD_RESOURCE_OTHER,
                                                &media));
+    /*@ loop invariant m == \null || (\valid(m) && te_fc_str(m->uri));
+        loop assigns m, media_count, te_fc_upnp_left;
+        loop variant te_fc_upnp_left + (m == \null ? 0 : 1); */
     SLIST_FOREACH(m, &media, next)
     {
         RING("URI: %s", m->uri);
         media_count++;
     }
-    RING("===\n total media count: %u", media_count);
+    RING("===\n total media count: %zu", media_count);
 
+    if (media_count == 0)
+    {
+        /*@ assert defect: media_count == 0; */
+        TEST_VERDICT("There are no media items in the content directory");
+    }
+
+    /*@ assert objective: media_count > 0; */
     TEST_SUCCESS;
 
 cleanup:
-    rpc_upnp_cp_disconnect(pco_iut);
+    if (pco_iut != NULL)
+        rpc_upnp_cp_disconnect(pco_iut);
     tapi_upnp_resources_free_media_uri(&media);
     tapi_upnp_cd_remove_tree(&content);
     tapi_upnp_free_service_info(&services);

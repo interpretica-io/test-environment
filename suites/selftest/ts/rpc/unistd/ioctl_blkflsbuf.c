@@ -45,9 +45,13 @@ main(int argc, char **argv)
     RPC_AWAIT_ERROR(pco_iut);
     status = rpc_ioctl(pco_iut, fd, RPC_BLKFLSBUF, NULL);
     if (status == 0)
+    {
+        /*@ assert defect: status == 0; */
         TEST_VERDICT("ioctl() expected to fail but it succeeded");
+    }
     CHECK_RPC_ERRNO(pco_iut, RPC_ENOTTY, "ioctl(BLKFLSBUF)");
 
+    /*@ assert objective: status != 0 && pco_iut->_errno == RPC_ENOTTY; */
     TEST_SUCCESS;
 
 cleanup:

@@ -45,12 +45,23 @@
 #include "tapi_env.h"
 #include "tapi_cfg_cpu.h"
 
+/*@ requires te_fc_string_init(res_expr);
+    requires \valid(res_value) && \separated(res_expr, res_value);
+    requires te_fc_str(ta) && te_fc_str(type);
+    requires factor <= 1000 && max <= INT_MAX && min <= INT_MAX;
+    requires -1000 <= displacement <= 1000;
+    assigns res_expr->ptr, res_expr->size, res_expr->len, *res_value,
+      te_fc_cfg_state, te_fc_jump;
+    ensures te_fc_string_init(res_expr) && te_fc_result_ptr(res_expr->ptr);
+    ensures *res_value == value || (value == 0 && *res_value >= 1); */
 static void
 get_pair_expr_result(te_string *res_expr, unsigned int *res_value,
                      const char *ta, unsigned int value, unsigned int factor,
                      const char *type, unsigned int divisor, int displacement,
                      unsigned int max, unsigned int min)
 {
+    const char *const nproc = TAPI_CFG_CPU_NPROC_FACTOR;
+    const char *const ncores = TAPI_CFG_CPU_NCORES_FACTOR;
     int expr_value = 1;
     size_t threads = 0;
 
@@ -69,12 +80,16 @@ get_pair_expr_result(te_string *res_expr, unsigned int *res_value,
 
     te_string_append(res_expr, "%s", type);
 
-    if (te_str_strip_prefix(type, TAPI_CFG_CPU_NPROC_FACTOR) != NULL)
-        tapi_cfg_get_all_threads(ta, &threads , NULL);
-    else if (te_str_strip_prefix(type, TAPI_CFG_CPU_NCORES_FACTOR) != NULL)
-        tapi_cfg_get_cpu_cores(ta, &threads, NULL);
+    if (te_str_strip_prefix(type, nproc) != NULL)
+        CHECK_RC(tapi_cfg_get_all_threads(ta, &threads, NULL));
+    else if (te_str_strip_prefix(type, ncores) != NULL)
+        CHECK_RC(tapi_cfg_get_cpu_cores(ta, &threads, NULL));
     else
+    {
+        /*@ assert defect: !te_fc_has_prefix(type, nproc) &&
+              !te_fc_has_prefix(type, ncores); */
         TEST_VERDICT("Failed to parse type");
+    }
 
     expr_value *= threads;
 
@@ -129,6 +144,8 @@ main(int argc, char **argv)
     TEST_GET_INT_PARAM(displacement);
     TEST_GET_UINT_PARAM(max);
     TEST_GET_UINT_PARAM(min);
+    /*@ admit params: factor <= 1000 && max <= INT_MAX && min <= INT_MAX &&
+          -1000 <= displacement <= 1000; */
 
     TEST_STEP("Generate expression and expected result by params");
     get_pair_expr_result(&expr, &expected_value, pco_iut->ta,
@@ -143,10 +160,13 @@ main(int argc, char **argv)
     TEST_STEP("Compare result with expected value");
     if (calculated_value != expected_value)
     {
+        /*@ assert defect: calculated_value != expected_value; */
         TEST_VERDICT("Calculated %u, but expected %u",
                      calculated_value, expected_value);
     }
 
+    /*@ assert objective: calculated_value == expected_value &&
+          (expected_value == value || (value == 0 && expected_value >= 1)); */
     TEST_SUCCESS;
 
 cleanup:

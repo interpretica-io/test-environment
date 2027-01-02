@@ -34,37 +34,104 @@
 #include "tapi_test.h"
 
 
+/* How many arguments are compared */
+//@ ghost int te_fc_checked;
+
+/**
+ * Check the number of constructed arguments.
+ *
+ * @param args      Constructed arguments.
+ * @param exp_len   Expected number of arguments, including the terminating
+ *                  @c NULL.
+ */
+/*@ requires \valid_read(args) && args->element_size == sizeof(char *);
+    requires te_fc_jump == 0 && 0 < exp_len < 65536;
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0;
+    ensures checked: args->data.len / sizeof(char *) == exp_len; */
 static void
-check_vector(const te_vec *args, size_t exp_len, const char ***exp_strs)
+check_number(const te_vec *args, size_t exp_len)
+{
+    size_t len = te_vec_size(args);
+
+    if (len != exp_len)
+    {
+        /*@ assert defect: len != exp_len; */
+        TEST_VERDICT("Number of constructed arguments is not as expected: "
+                     "got %zu, expected %zu", len, exp_len);
+    }
+}
+
+/**
+ * Check a part of constructed arguments.
+ *
+ * @param args      Constructed arguments.
+ * @param start     Index of the first argument to check.
+ * @param exp_strs  Expected arguments.
+ * @param n_strs    Number of expected arguments.
+ */
+/*@ requires \valid_read(args) && args->element_size == sizeof(char *);
+    requires start < 65536 && n_strs < 65536;
+    requires start + n_strs <= args->data.len / sizeof(char *);
+    requires \forall integer k; 0 <= k < n_strs ==>
+      \valid_read(exp_strs + k) && te_fc_str(exp_strs[k]);
+    requires te_fc_jump == 0 && 0 <= te_fc_checked < 65536;
+    assigns te_fc_jump, te_fc_checked;
+    ensures te_fc_jump == 0;
+    ensures checked: te_fc_checked == \old(te_fc_checked) + n_strs; */
+static void
+check_strings(const te_vec *args, size_t start, const char **exp_strs,
+              size_t n_strs)
 {
     size_t i;
-    const char **exp_block;
 
-    if (te_vec_size(args) != exp_len)
+    /*@ loop invariant 0 <= i <= n_strs;
+        loop invariant te_fc_jump == 0;
+        loop invariant te_fc_checked == \at(te_fc_checked, Pre) + i;
+        loop assigns i, te_fc_jump, te_fc_checked;
+        loop variant n_strs - i; */
+    for (i = 0; i < n_strs; i++)
     {
-        TEST_VERDICT("Number of constructed arguments is not as expected: "
-                     "got %zu, expected %zu",
-                     te_vec_size(args), exp_len);
-    }
-
-    for (i = 0, exp_block = exp_strs[0]; i < exp_len - 1; i++)
-    {
-        const char *val = TE_VEC_GET(const char *, args, i);
+        const char *val = TE_VEC_GET(const char *, args, start + i);
+        const char *exp = exp_strs[i];
 
         if (val == NULL)
-            TEST_VERDICT("%zu'th argument is NULL", i);
-
-        if (strcmp(val, *exp_block) != 0)
         {
-            TEST_VERDICT("%zu'th argument differs: got '%s', expected '%s'",
-                         i, val, *exp_block);
+            /*@ assert defect: val == \null; */
+            TEST_VERDICT("%zu'th argument is NULL", start + i);
         }
-        if (*++exp_block == NULL)
-            exp_block = *++exp_strs;
-    }
 
-    if (TE_VEC_GET(const char *, args, i) != NULL)
+        if (strcmp(val, exp) != 0)
+        {
+            /*@ assert defect: !te_fc_same_str(val, exp); */
+            TEST_VERDICT("%zu'th argument differs: got '%s', expected '%s'",
+                         start + i, val, exp);
+        }
+        //@ ghost te_fc_checked++;
+    }
+}
+
+/**
+ * Check that the last of constructed arguments is @c NULL.
+ *
+ * @param args      Constructed arguments.
+ * @param idx       Index of the last one.
+ */
+/*@ requires \valid_read(args) && args->element_size == sizeof(char *);
+    requires idx < args->data.len / sizeof(char *);
+    requires te_fc_jump == 0;
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0; */
+static void
+check_terminated(const te_vec *args, size_t idx)
+{
+    const char *last = TE_VEC_GET(const char *, args, idx);
+
+    if (last != NULL)
+    {
+        /*@ assert defect: last != \null; */
         TEST_VERDICT("The arguments vector is not properly terminated");
+    }
 }
 
 int
@@ -244,7 +311,6 @@ main(int argc, char **argv)
 #endif
         "--enum", "E2",
         "--yes", "--no",
-        NULL
     };
     static const char *extra_strings[] = {
         "string1",
@@ -252,15 +318,27 @@ main(int argc, char **argv)
         NULL
     };
 
+    /** Number of arguments made from the options */
+    const size_t n_exp = TE_ARRAY_LEN(expected_strs);
+    /** Number of extra arguments */
+    const size_t n_extra = TE_ARRAY_LEN(extra_strings) - 1;
+
     TEST_START;
+    //@ ghost te_fc_checked = 0;
+    /*@ admit table:
+          (\forall integer k; 0 <= k < TE_ARRAY_LEN(expected_strs) ==>
+            te_fc_str(expected_strs[k])) &&
+          (\forall integer k; 0 <= k < TE_ARRAY_LEN(extra_strings) - 1 ==>
+            te_fc_str(extra_strings[k])); */
 
     TEST_STEP("Building the argument vector");
     CHECK_RC(tapi_job_opt_build_args("sample",
                                      option_descs, &option_data,
                                      &result_args));
     TEST_STEP("Checking the vector contains expected items");
-    check_vector(&result_args, TE_ARRAY_LEN(expected_strs),
-                 (const char **[]){expected_strs});
+    check_number(&result_args, n_exp + 1);
+    check_strings(&result_args, 0, expected_strs, n_exp);
+    check_terminated(&result_args, n_exp);
 
     TEST_STEP("Extending the vector");
     CHECK_RC(tapi_job_opt_append_strings(extra_strings, &result_args));
@@ -268,13 +346,16 @@ main(int argc, char **argv)
                                       &result_args));
 
     TEST_STEP("Checking the extended vector");
-    check_vector(&result_args,
-                 TE_ARRAY_LEN(expected_strs) +
-                 (TE_ARRAY_LEN(extra_strings) - 1) +
-                 (TE_ARRAY_LEN(expected_strs) - 2),
-                 (const char **[]){expected_strs, extra_strings,
-                     expected_strs + 1});
+    check_number(&result_args, n_exp + n_extra + n_exp);
+    check_strings(&result_args, 0, expected_strs, n_exp);
+    check_strings(&result_args, n_exp, extra_strings, n_extra);
+    /* Name of the tool is not repeated */
+    check_strings(&result_args, n_exp + n_extra, expected_strs + 1,
+                  n_exp - 1);
+    check_terminated(&result_args, n_exp + n_extra + n_exp - 1);
 
+    /*@ assert objective: te_fc_checked == n_exp + n_exp + n_extra +
+          (n_exp - 1); */
     TEST_SUCCESS;
 
 cleanup:

@@ -43,16 +43,19 @@ main(int argc, char **argv)
     TEST_STEP("Check the expected contents");
     if (strcmp(contents, expected) != 0)
     {
+        /*@ assert defect: !te_fc_same_str(contents, &expected[0]); */
         TEST_VERDICT("Unexpected contents of the file: '%s' vs '%s'",
                      contents, expected);
     }
 
+    /*@ assert objective: te_fc_same_str(contents, &expected[0]); */
     TEST_SUCCESS;
 
 cleanup:
 
     free(contents);
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
+    if (rfile.ptr != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
     te_string_free(&rfile);
 
     TEST_END;

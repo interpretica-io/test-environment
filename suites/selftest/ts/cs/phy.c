@@ -81,13 +81,19 @@ main(int argc, char *argv[])
     CHECK_RC(cfg_tree_print(NULL, TE_LL_RING, "/:"));
 
     if (iface_name == NULL)
+    {
+        /*@ assert defect: iface_name == \null; */
         TEST_FAIL("Interface name for agent '%s' is required", ta);
+    }
 
     /* Check link state */
     CHECK_RC(tapi_cfg_phy_state_get(ta, iface_name, &link_state));
     if (link_state != TE_PHY_STATE_UP)
+    {
+        /*@ assert defect: link_state != TE_PHY_STATE_UP; */
         TEST_FAIL("link down at TA `%s' for interface `%s'", ta,
                   iface_name);
+    }
 
     /* Get autonegotiation state */
     CHECK_RC(tapi_cfg_phy_autoneg_oper_get(ta, iface_name, &autoneg));
@@ -111,12 +117,18 @@ main(int argc, char *argv[])
     /* Check that PHY duplex state has been set correctly */
     CHECK_RC(tapi_cfg_phy_duplex_oper_get(ta, iface_name, &tmp_duplex));
     if (tmp_duplex != duplex)
+    {
+        /*@ assert defect: tmp_duplex != duplex; */
         TEST_FAIL("failed to set duplex to value: %d", duplex);
+    }
 
     /* Check that PHY speed has been set correctly */
     CHECK_RC(tapi_cfg_phy_speed_oper_get(ta, iface_name, &tmp_speed));
     if (tmp_speed != speed)
+    {
+        /*@ assert defect: tmp_speed != speed; */
         TEST_FAIL("failed to set speed to value: %d", speed);
+    }
 
     /* Reset value */
     autoneg = -1;
@@ -124,7 +136,10 @@ main(int argc, char *argv[])
     /* Check that PHY autonegotiation is at state OFF */
     CHECK_RC(tapi_cfg_phy_autoneg_oper_get(ta, iface_name, &autoneg));
     if (autoneg != TE_PHY_AUTONEG_OFF)
+    {
+        /*@ assert defect: autoneg != TE_PHY_AUTONEG_OFF; */
         TEST_FAIL("failed to set autonegotiation to state OFF");
+    }
 
 
     /*
@@ -146,7 +161,10 @@ main(int argc, char *argv[])
                                              speed_adver, duplex_adver,
                                              &mode));
     if (!mode)
+    {
+        /*@ assert defect: !mode; */
         TEST_FAIL("mode is not advertised on %s at %s", ta, iface_name);
+    }
 
     /* Turn off advertising for this mode */
     CHECK_RC(tapi_cfg_phy_advertise_mode(ta, iface_name,
@@ -161,7 +179,11 @@ main(int argc, char *argv[])
                                              speed_adver, duplex_adver,
                                              &tmp_mode));
     if (tmp_mode)
+    {
+        /*@ assert defect: tmp_mode; */
         TEST_FAIL("failed to turn off mode advertising");
+    }
+    //@ ghost bool turned_off = !tmp_mode;
 
     /* Turn on advertising for this mode */
     CHECK_RC(tapi_cfg_phy_advertise_mode(ta, iface_name,
@@ -175,12 +197,17 @@ main(int argc, char *argv[])
                                              speed_adver, duplex_adver,
                                              &tmp_mode));
     if (!tmp_mode)
+    {
+        /*@ assert defect: !tmp_mode; */
         TEST_FAIL("failed to advertise mode");
+    }
 
     /*
      * Restart PHY autonegotiation
      */
 
+    /*@ assert objective: tmp_duplex == duplex && tmp_speed == speed &&
+          mode && turned_off && tmp_mode; */
     TEST_SUCCESS;
 
 cleanup:

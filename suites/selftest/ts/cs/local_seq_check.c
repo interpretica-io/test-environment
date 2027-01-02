@@ -59,6 +59,8 @@
  * @param name  Name of the variable.
  * @param what  How local_seq_abandon added it, for verdicts.
  */
+/*@ requires te_fc_str(ta) && te_fc_str(name) && te_fc_str(what);
+    assigns te_fc_jump; */
 static void
 check_env_absent(const char *ta, const char *name, const char *what)
 {
@@ -67,12 +69,17 @@ check_env_absent(const char *ta, const char *name, const char *what)
 
     rc = cfg_find_fmt(&handle, "/agent:%s/env:%s", ta, name);
     if (rc == 0)
+    {
+        /*@ assert defect: rc == 0; */
         TEST_VERDICT("The variable added %s is not rolled back", what);
+    }
     if (TE_RC_GET_ERROR(rc) != TE_ENOENT)
     {
+        /*@ assert defect: te_fc_error(rc) != TE_ENOENT; */
         TEST_VERDICT("Failed to look for the variable added %s: %r",
                      what, rc);
     }
+    /*@ assert absent: te_fc_error(rc) == TE_ENOENT; */
 }
 
 int
@@ -80,6 +87,7 @@ main(int argc, char *argv[])
 {
     const char *ta;
     char *value = NULL;
+    const char *expected = LOCAL_SEQ_CHECK_VAL;
     bool added = false;
 
     TEST_START;
@@ -94,16 +102,22 @@ main(int argc, char *argv[])
     check_env_absent(ta, LOCAL_SEQ_COMMITTED, "with a commit");
 
     TEST_STEP("Add and read an environment variable");
-    rc = cfg_add_instance_fmt(NULL, CFG_VAL(STRING, LOCAL_SEQ_CHECK_VAL),
+    rc = cfg_add_instance_fmt(NULL, CFG_VAL(STRING, expected),
                               "/agent:%s/env:%s", ta, LOCAL_SEQ_CHECK);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to add an environment variable: %r", rc);
+    }
     added = true;
 
     rc = cfg_get_instance_string_fmt(&value, "/agent:%s/env:%s", ta,
                                      LOCAL_SEQ_CHECK);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to read an environment variable: %r", rc);
+    }
 
     TEST_STEP("Set it locally, then fail a local command: an addition "
               "under an object which does not exist. Configurator rolls "
@@ -116,7 +130,11 @@ main(int argc, char *argv[])
                                     "/agent:%s/%s:", ta,
                                     LOCAL_SEQ_NO_OBJECT);
     if (rc == 0)
+    {
+        /*@ assert defect: rc == 0; */
         TEST_VERDICT("A local addition under an unknown object succeeded");
+    }
+    //@ ghost te_errno refused = rc;
     RING("The local addition failed, as expected: %r", rc);
 
     TEST_STEP("Check that the variable reads back as the agent has it, "
@@ -126,11 +144,15 @@ main(int argc, char *argv[])
     rc = cfg_get_instance_string_fmt(&value, "/agent:%s/env:%s", ta,
                                      LOCAL_SEQ_CHECK);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to read the variable after the rollback: %r",
                      rc);
-    if (strcmp(value, LOCAL_SEQ_CHECK_VAL) != 0)
+    }
+    if (strcmp(value, expected) != 0)
     {
         RING("The variable reads '%s' after the rollback", value);
+        /*@ assert defect: !te_fc_same_str(value, expected); */
         TEST_VERDICT("The value set locally is still in the database "
                      "after the rollback");
     }
@@ -140,8 +162,13 @@ main(int argc, char *argv[])
     rc = cfg_del_instance_fmt(false, "/agent:%s/env:%s", ta,
                               LOCAL_SEQ_CHECK);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to delete an environment variable: %r", rc);
+    }
 
+    /*@ assert objective: refused != 0 && te_fc_same_str(value, expected) &&
+          rc == 0; */
     TEST_SUCCESS;
 
 cleanup:

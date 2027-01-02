@@ -119,7 +119,11 @@ main(int argc, char *argv[])
               "skipping backup 3.");
     rc = cfg_restore_backup_nohistory(bkp2);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to restore the second backup.");
+    }
+    //@ ghost te_errno second = rc;
 
     CHECK_RC(cfg_synchronize_fmt(true, "/agent:%s/selftest:",
                                  pco_iut->ta));
@@ -128,8 +132,12 @@ main(int argc, char *argv[])
               "used).");
     rc = cfg_restore_backup(bkp1);
     if (rc != 0)
+    {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to restore the first backup.");
+    }
 
+    /*@ assert objective: second == 0 && rc == 0; */
     TEST_SUCCESS;
 
 cleanup:

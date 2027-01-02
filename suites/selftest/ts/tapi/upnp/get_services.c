@@ -63,25 +63,35 @@ main(int argc, char **argv)
 
     rpc_upnp_cp_connect(pco_iut);
 
-    if (strlen(device_name) > 0)
+    if (*device_name != '\0')
     {
         CHECK_RC(tapi_upnp_get_device_info(pco_iut, device_name, &devices));
         tapi_upnp_print_device_info(&devices);
         device = SLIST_FIRST(&devices);
         if (device == NULL)
+        {
+            /*@ assert defect: devices.slh_first == \null; */
             TEST_VERDICT("Specified device is not found");
+        }
     }
 
     CHECK_RC(
         tapi_upnp_get_service_info(pco_iut, device, service_id, &services));
     tapi_upnp_print_service_info(&services);
 
+    if (*service_id != '\0' && SLIST_EMPTY(&services))
+    {
+        /*@ assert defect: services.slh_first == \null; */
+        TEST_VERDICT("Specified service is not found");
+    }
+
+    /*@ assert objective: *service_id == 0 || services.slh_first != \null; */
     TEST_SUCCESS;
 
 cleanup:
-    rpc_upnp_cp_disconnect(pco_iut);
-    if (strlen(device_name) > 0)
-        tapi_upnp_free_device_info(&devices);
+    if (pco_iut != NULL)
+        rpc_upnp_cp_disconnect(pco_iut);
+    tapi_upnp_free_device_info(&devices);
     tapi_upnp_free_service_info(&services);
     TEST_END;
 }

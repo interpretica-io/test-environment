@@ -219,6 +219,14 @@ LOGGER=yes
 # Whether Test Suite should be built
 BUILD_TS=yes
 
+# Prove tests with Frama-C instead of running them
+VERIFY_ONLY=
+# How many functions to prove at a time
+VERIFY_JOBS=
+# Suites from --tester-suite and tests from --tester-run
+declare -a VERIFY_SUITES
+declare -a VERIFY_TESTS
+
 # Configuration directories
 CONF_DIRS=
 CONF_DIRS_DEFAULT=false
@@ -377,6 +385,18 @@ Generic options:
 
   --build-only                  Build TE, do not run RCF and Configurator,
                                 build but do not run Test Suites.
+
+  --verify-only                 Build TE, then prove annotated tests with
+                                Frama-C instead of building and running Test
+                                Suites, see tools/frama-c/README.md. Tests can
+                                be chosen with --tester-run, where packages
+                                have to be named as their directories.
+                                Flags for the preprocessor can be passed in
+                                TE_VERIFY_CPPFLAGS. The exit status is two
+                                if something is not proved.
+  --verify-jobs=<num>           How many functions to prove at a time, each
+                                with several provers (depends on the number
+                                of CPUs by default).
 
   --build-parallel[=num]        Enable parallel build using num threads.
 
@@ -835,7 +855,16 @@ process_opts()
 
             --no-ts-build) BUILD_TS= ; TESTER_OPTS="${TESTER_OPTS} --nobuild" ;;
 
+            --verify-only) VERIFY_ONLY=yes ;;
+            --verify-jobs=*) VERIFY_JOBS="${1#--verify-jobs=}" ;;
+
             --tester-*=[^\"]*)
+                case "$1" in
+                    --tester-suite=*)
+                        VERIFY_SUITES+=("${1#--tester-suite=}") ;;
+                    --tester-run=*)
+                        VERIFY_TESTS+=("${1#--tester-run=}") ;;
+                esac
                 opt_name="${1%%=*}"
                 opt_str="--${opt_name#--tester-}=\"${1#${opt_name}=}\""
                 TESTER_OPTS="${TESTER_OPTS} ${opt_str}" ;;
@@ -929,6 +958,64 @@ process_opts()
         shift 1
     done
     export BUILD_MAKEFLAGS
+}
+
+#
+# Prove tests with Frama-C. Exit status is the same as of verify.sh.
+#
+verify_tests()
+{
+    local suites
+    local suite
+    local name
+    local path
+    local test
+    local rc
+    local result=0
+    local found=0
+    local -a opts=(-i "${TE_INSTALL}/default/include"
+                   -c "${TE_VERIFY_CPPFLAGS}")
+    local -a tests
+
+    test -z "${VERIFY_JOBS}" || opts+=(-j "${VERIFY_JOBS}")
+
+    suites="$(python3 "${TE_BASE}/tools/frama-c/list_suites.py" \
+              "${CONF_TESTER}" "${VERIFY_SUITES[@]}")" || return 1
+
+    while read -r suite ; do
+        name="${suite%%:*}"
+        path="${suite#*:}"
+        tests=()
+        for test in "${VERIFY_TESTS[@]}" ; do
+            # Parameters and numbers of iterations mean nothing here
+            test="${test%%[:%*&]*}"
+            test="${test#/}"
+            test="${test%/}"
+            if test -z "${test}" -o "${test}" = "${name}" ; then
+                tests+=(.)
+            elif [[ "${test}" = "${name}"/* ]] ; then
+                tests+=("${test#"${name}"/}")
+            fi
+        done
+        if test ${#VERIFY_TESTS[@]} -gt 0 -a ${#tests[@]} -eq 0 ; then
+            continue
+        fi
+        found=$((found + 1))
+        echo "--->>> Verify ${name}"
+        "${TE_BASE}/tools/frama-c/verify.sh" "${opts[@]}" \
+            -l "${TE_RUN_DIR}/verify_logs/${name}" "${path}" "${tests[@]}"
+        rc=$?
+        # A failure to start is worse than a test which is not proved
+        if test ${rc} -eq 1 -o ${result} -eq 0 ; then
+            result=${rc}
+        fi
+    done <<<"${suites}"
+
+    if test ${found} -eq 0 ; then
+        echo "No Test Suite to verify is found" >&2
+        return 1
+    fi
+    return ${result}
 }
 
 #
@@ -1083,6 +1170,13 @@ if [[ "${TE_RUN_META}" = "yes" ]] ; then
         echo "--logger-meta-file should not be used when" \
              "TE generates metadata." >&2
     fi
+fi
+
+if [[ -n "${VERIFY_ONLY}" ]] &&
+   ! command -v "${FRAMA_C:-frama-c}" >/dev/null ; then
+    # Say it before a long build
+    echo "--verify-only needs Frama-C, try: eval \$(opam env)" >&2
+    exit 1
 fi
 
 # Collect all environment variables starting from TE_ (except for e-mail)
@@ -1310,6 +1404,15 @@ fi
 
 if [[ -n "${FETCH_EXTERNAL_ONLY}" ]] ; then
     exit 0
+fi
+
+if [[ -n "${VERIFY_ONLY}" ]] ; then
+    cd "${TE_RUN_DIR}"
+    verify_tests
+    verify_rc=$?
+    finish_metadata "${verify_rc}"
+    rm -rf "${TE_TMP}"
+    exit ${verify_rc}
 fi
 
 if test "$RCF_CONSISTENCY_CHECKS_SIMPLE" = "yes" ; then

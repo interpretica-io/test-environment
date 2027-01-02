@@ -58,11 +58,15 @@ main(int argc, char **argv)
 
 #define CHECK_FIELD(_field) \
     do {                                                        \
-        RING(#_field " = %s", info._field);                     \
-        if (strcmp(info._field, info2._field) != 0)             \
+        const char *by_cfg = info._field;                       \
+        const char *by_rpc = info2._field;                      \
+                                                                \
+        RING(#_field " = %s", by_cfg);                          \
+        if (strcmp(by_cfg, by_rpc) != 0)                        \
         {                                                       \
+            /*@ assert defect: !te_fc_same_str(by_cfg, by_rpc); */ \
             TEST_VERDICT("Values for %s differ: %s vs %s",      \
-                         #_field, info._field, info2._field);   \
+                         #_field, by_cfg, by_rpc);              \
         }                                                       \
     } while(0)
 
@@ -72,6 +76,11 @@ main(int argc, char **argv)
     CHECK_FIELD(machine);
 #undef CHECK_FIELD
 
+    /*@ assert objective:
+          te_fc_same_str(&info.sysname[0], &info2.sysname[0]) &&
+          te_fc_same_str(&info.release[0], &info2.release[0]) &&
+          te_fc_same_str(&info.version[0], &info2.version[0]) &&
+          te_fc_same_str(&info.machine[0], &info2.machine[0]); */
     TEST_SUCCESS;
 
 cleanup:

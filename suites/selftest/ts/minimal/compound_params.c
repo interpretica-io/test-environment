@@ -40,8 +40,7 @@ main(int argc, char **argv)
     const char *check_enum_second;
     const char *simple;
 
-    const char **iter;
-    int *iptr;
+    size_t i;
 
     TEST_START;
 
@@ -71,10 +70,26 @@ main(int argc, char **argv)
 
     RING("first = %s, second = %s %s",
          fields_first, fields_second, fields_second1);
-    TE_VEC_FOREACH(&multiple, iter)
-        RING("multiple = %s", *iter);
-    TE_VEC_FOREACH(&states, iptr)
-        RING("states = %d", *iptr);
+
+    if (te_vec_size(&multiple) != 2)
+    {
+        /*@ assert defect: multiple.data.len != 2 * sizeof(char *); */
+        TEST_VERDICT("Unexpected number of values of 'multiple'");
+    }
+    if (te_vec_size(&states) != 2)
+    {
+        /*@ assert defect: states.data.len != 2 * sizeof(int); */
+        TEST_VERDICT("Unexpected number of values of 'states'");
+    }
+
+    /*@ loop invariant 0 <= i <= 2;
+        loop assigns i;
+        loop variant 2 - i; */
+    for (i = 0; i < 2; i++)
+    {
+        RING("multiple = %s", TE_VEC_GET(const char *, &multiple, i));
+        RING("states = %d", TE_VEC_GET(int, &states, i));
+    }
 
     RING("enum first = %s, second = %s",
          enum_first, enum_second);
@@ -85,11 +100,20 @@ main(int argc, char **argv)
     RING("simple = %s", simple);
 
     if (boolean_false)
+    {
+        /*@ assert defect: boolean_false; */
         TEST_VERDICT("boolean_false should be FALSE");
+    }
 
     if (!boolean_true)
+    {
+        /*@ assert defect: !boolean_true; */
         TEST_VERDICT("boolean_true should be TRUE");
+    }
 
+    /*@ assert objective: boolean_true && !boolean_false &&
+          multiple.data.len / multiple.element_size == 2 &&
+          states.data.len / states.element_size == 2; */
     TEST_SUCCESS;
 
 cleanup:

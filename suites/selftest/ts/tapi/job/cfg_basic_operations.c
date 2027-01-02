@@ -29,8 +29,8 @@ main(int argc, char **argv)
 {
     const char *ta = "Agt_A";
     const char *tool = "ping";
-    tapi_job_factory_t *factory;
-    tapi_job_t *job;
+    tapi_job_factory_t *factory = NULL;
+    tapi_job_t *job = NULL;
     tapi_job_status_t exit_status;
 
     te_errno res;
@@ -52,7 +52,10 @@ main(int argc, char **argv)
     TEST_STEP("Wait for the process to run for %d seconds", timeout_s);
     res = tapi_job_wait(job, TE_SEC2MS(timeout_s), NULL);
     if (TE_RC_GET_ERROR(res) != TE_EINPROGRESS)
+    {
+        /*@ assert defect: te_fc_error(res) != TE_EINPROGRESS; */
         TEST_FAIL("Ping is not running");
+    }
 
     TEST_STEP("Send SIGTERM");
     CHECK_RC(tapi_job_kill(job, SIGTERM));
@@ -61,11 +64,13 @@ main(int argc, char **argv)
     CHECK_RC(tapi_job_wait(job, 0, &exit_status));
     if (exit_status.type != TAPI_JOB_STATUS_SIGNALED)
     {
+        /*@ assert defect: exit_status.type != TAPI_JOB_STATUS_SIGNALED; */
         TEST_FAIL("Exit status of the process does not represent that it was "
                   "killed by signal");
     }
     else if (exit_status.value != SIGTERM)
     {
+        /*@ assert defect: exit_status.value != SIGTERM; */
         TEST_FAIL("Exit status value is supposed to be equal to %d (SIGTERM "
                   "signal number), but the real value is %d",
                   SIGTERM, exit_status.value);
@@ -83,6 +88,9 @@ main(int argc, char **argv)
     TEST_STEP("Stop the job");
     CHECK_RC(tapi_job_stop(job, -1, -1));
 
+    /*@ assert objective: te_fc_error(res) == TE_EINPROGRESS &&
+          exit_status.type == TAPI_JOB_STATUS_SIGNALED &&
+          exit_status.value == SIGTERM; */
     TEST_SUCCESS;
 
 cleanup:

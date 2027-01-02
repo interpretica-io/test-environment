@@ -317,6 +317,7 @@ extern te_errno te_file_read_string(te_string *dest, bool binary,
  * @param ...      arguments
  *
  * @return status code
+ * @retval TE_EINVAL  @p src is empty and @p fitlen is not zero
  */
 extern te_errno te_file_write_string(const te_string *src, size_t fitlen,
                                      int flags, mode_t mode,

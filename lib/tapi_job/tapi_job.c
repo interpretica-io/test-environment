@@ -1429,7 +1429,6 @@ tapi_job_receive_single(tapi_job_channel_t *filter, te_string *val,
         }
 
         matched = true;
-        *val = buf.data;
     }
 
     if (!matched)
@@ -1439,6 +1438,12 @@ tapi_job_receive_single(tapi_job_channel_t *filter, te_string *val,
 
         return TE_RC(TE_TAPI, TE_EPROTO);
     }
+
+    /*
+     * It is given away only now: until then the string may be reallocated or,
+     * on a failure, freed.
+     */
+    *val = buf.data;
 
     return 0;
 }

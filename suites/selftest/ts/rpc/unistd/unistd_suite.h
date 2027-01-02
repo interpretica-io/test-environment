@@ -40,6 +40,13 @@
 #include "tapi_mem.h"
 #include "tapi_file.h"
 
+/*@ requires exp_len == 0 || \valid_read((char *)exp_buf + (0 .. exp_len - 1));
+    requires actual_len == 0 ||
+      \valid_read((char *)actual_buf + (0 .. actual_len - 1));
+    assigns te_fc_jump;
+    ensures actual_len == n_copies * exp_len &&
+      te_fc_same_bytes((char *)exp_buf, exp_len, n_copies,
+                       (char *)actual_buf); */
 static inline void
 unistd_compare_and_fail(const void *exp_buf, size_t exp_len,
                         unsigned int n_copies,
@@ -48,6 +55,9 @@ unistd_compare_and_fail(const void *exp_buf, size_t exp_len,
     if (!te_compare_bufs(exp_buf, exp_len, n_copies, actual_buf, actual_len,
                          TE_LL_ERROR))
     {
+        /*@ assert defect: actual_len != n_copies * exp_len ||
+              !te_fc_same_bytes((char *)exp_buf, exp_len, n_copies,
+                                (char *)actual_buf); */
         TEST_VERDICT("Buffers do not match");
     }
 }

@@ -33,8 +33,12 @@ main(int argc, char **argv)
     TEST_GET_INT_PARAM(b);
 
     if (a != b)
+    {
+        /*@ assert defect: a != b; */
         TEST_VERDICT("Arguments are not equal");
+    }
 
+    /*@ assert objective: a == b; */
     TEST_SUCCESS;
 
 cleanup:

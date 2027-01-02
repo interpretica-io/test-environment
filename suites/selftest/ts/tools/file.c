@@ -48,6 +48,7 @@ main(int argc, char **argv)
 
     TEST_STEP("Write to a file");
     te_string_append(&outbuf, "%s", content);
+    /*@ assert text: \valid_read(outbuf.ptr + (0 .. outbuf.len)); */
     CHECK_RC(te_file_write_string(&outbuf, 0, 0, 0, "%s", path));
 
     TEST_STEP("Append padding to a file");
@@ -55,6 +56,7 @@ main(int argc, char **argv)
         te_string_append_buf(&padding, (const char[]){'\0'}, 1);
     else
         te_string_append(&padding, "\n\n\n\n");
+    /*@ assert padding: \valid_read(padding.ptr + (0 .. padding.len)); */
     CHECK_RC(te_file_write_string(&padding, 0, O_APPEND, 0, "%s", path));
 
     TEST_STEP("Reading from a file");
@@ -65,23 +67,36 @@ main(int argc, char **argv)
     if (!te_compare_bufs(expected.ptr, expected.len, 1,
                          inbuf.ptr, inbuf.len, TE_LL_ERROR))
     {
+        /*@ assert defect: expected.len != inbuf.len ||
+              !te_fc_same_bytes(expected.ptr, expected.len, 1, inbuf.ptr); */
         TEST_VERDICT("The contents of file being read is different "
                      "from written");
     }
 
+    /*@ assert read_as_written: expected.len == inbuf.len &&
+          te_fc_same_bytes(expected.ptr, expected.len, 1, inbuf.ptr); */
     TEST_STEP("Checking for maxsize limit");
     chk_rc = te_file_read_string(&inbuf, binary, strlen(content), "%s", path);
     if (chk_rc != TE_EFBIG)
+    {
+        /*@ assert defect: chk_rc != TE_EFBIG; */
         TEST_VERDICT("The maximum size of a file is not detected: %r", chk_rc);
+    }
     if (inbuf.len != expected.len)
+    {
+        /*@ assert defect: inbuf.len != expected.len; */
         TEST_VERDICT("Buffer not rewound after error");
+    }
 
     if (binary)
     {
         TEST_STEP("Checking embedded zero detection");
         chk_rc = te_file_read_string(&inbuf, false, 0, "%s", path);
         if (chk_rc != TE_EILSEQ)
+        {
+            /*@ assert defect: chk_rc != TE_EILSEQ; */
             TEST_VERDICT("Embedded zeroes are not detected: %r", chk_rc);
+        }
     }
     else
     {
@@ -95,6 +110,8 @@ main(int argc, char **argv)
         if (!te_compare_bufs(expected.ptr, expected.len, 1,
                              inbuf.ptr, inbuf.len, TE_LL_ERROR))
         {
+            /*@ assert defect: expected.len != inbuf.len ||
+                  !te_fc_same_bytes(expected.ptr, expected.len, 1, inbuf.ptr); */
             TEST_VERDICT("The contents of file being read as binary "
                          "differs from written");
         }
@@ -103,6 +120,8 @@ main(int argc, char **argv)
     TEST_STEP("Checking replicated writing");
     te_string_reset(&inbuf);
     te_string_reset(&expected);
+    /*@ assert text_kept: outbuf.len == 0 ||
+          \valid_read(outbuf.ptr + (0 .. outbuf.len)); */
     /* Not a typo: indeed append two copies of outbuf */
     te_string_append_buf(&expected, outbuf.ptr, outbuf.len);
     te_string_append_buf(&expected, outbuf.ptr, outbuf.len);
@@ -113,8 +132,15 @@ main(int argc, char **argv)
     CHECK_RC(te_file_read_string(&inbuf, binary, 0, "%s", path));
     if (!te_compare_bufs(expected.ptr, expected.len, 1,
                          inbuf.ptr, inbuf.len, TE_LL_ERROR))
+    {
+        /*@ assert defect: expected.len != inbuf.len ||
+              !te_fc_same_bytes(expected.ptr, expected.len, 1, inbuf.ptr); */
         TEST_VERDICT("The content of file differs from a replicated write");
+    }
 
+    /* What was read before is checked above, at every step */
+    /*@ assert objective: expected.len == inbuf.len &&
+          te_fc_same_bytes(expected.ptr, expected.len, 1, inbuf.ptr); */
     TEST_SUCCESS;
 
 cleanup:

@@ -59,6 +59,92 @@
 #include "tapi_test.h"
 #include "tapi_rpc_params.h"
 #include "tapi_sockaddr.h"
+#include "ipstack_ts.h"
+
+/* Make a template of a datagram */
+/*@ requires len == 0 || \valid_read((char *)payload + (0 .. len - 1));
+    assigns te_fc_jump;
+    ensures \result != \null; */
+static asn_value *
+make_udp_template(const void *payload, size_t len)
+{
+    asn_value *template = NULL;
+
+    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
+                                          ndn_udp_header,
+                                          "#udp", NULL));
+    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
+                                          ndn_ip4_header,
+                                          "#ip4", NULL));
+    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
+                                          ndn_eth_header,
+                                          "#eth", NULL));
+    CHECK_RC(tapi_tad_tmpl_ptrn_set_payload_plain(&template, false,
+                                                  payload, len));
+
+    return template;
+}
+
+/* How many times the datagram was as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/*
+ * Check that the datagram is received as it was sent, or is not received if
+ * its checksum is wrong.
+ */
+/*@ requires te_fc_rpcs_live(pco);
+    requires pld_len == 0 ||
+      (\valid((uint8_t *)send_buf + (0 .. (size_t)pld_len - 1)) &&
+       \valid(recv_buf + (0 .. (size_t)pld_len - 1)));
+    requires recv_socket >= 0;
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump, recv_buf[0 .. (size_t)pld_len - 1],
+            pco->_errno, pco->err_jump, pco->iut_err_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
+static void
+check_datagram(rcf_rpc_server *pco, int recv_socket, const uint8_t *send_buf,
+               uint8_t *recv_buf, int pld_len, bool sum_ok)
+{
+    ssize_t received;
+
+    RPC_AWAIT_IUT_ERROR(pco);
+    received = rpc_recv(pco, recv_socket, recv_buf, pld_len,
+                        RPC_MSG_DONTWAIT);
+
+    if (sum_ok)
+    {
+        if (received != pld_len)
+        {
+            /*@ assert defect: received != pld_len; */
+            TEST_FAIL("Numbers of sent and received bytes differ");
+        }
+        if (memcmp(send_buf, recv_buf, pld_len) != 0)
+        {
+            /*@ assert defect:
+                  !te_fc_same_bytes(send_buf, (size_t)pld_len, 1, recv_buf); */
+            TEST_FAIL("UDP payload corrupted");
+        }
+    }
+    else
+    {
+        if (received != -1)
+        {
+            /*@ assert defect: received != -1; */
+            TEST_FAIL("Datadgram was received despite of incorrect checksum");
+        }
+        if (RPC_ERRNO(pco) != RPC_EAGAIN)
+        {
+            /*@ assert defect: pco->_errno != RPC_EAGAIN; */
+            TEST_FAIL("recv() failed with unexpected errno %r",
+                      RPC_ERRNO(pco));
+        }
+    }
+
+    /*@ assert objective_datagram: sum_ok ? received == pld_len &&
+            te_fc_same_bytes(send_buf, (size_t)pld_len, 1, recv_buf) :
+          received == -1 && pco->_errno == RPC_EAGAIN; */
+    //@ ghost te_fc_checked++;
+}
 
 int
 main(int argc, char *argv[])
@@ -80,12 +166,13 @@ main(int argc, char *argv[])
 
     asn_value                  *template = NULL;
 
-    void                       *send_buf = NULL;
-    void                       *recv_buf = NULL;
+    uint8_t                    *send_buf = NULL;
+    uint8_t                    *recv_buf = NULL;
 
     bool sum_ok;
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
 
     TEST_GET_HOST(host_csap);
     TEST_GET_PCO(pco);
@@ -122,38 +209,8 @@ main(int argc, char *argv[])
                                           &udp_ip4_send_csap));
 
     /* Prepare data-sending template */
-    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
-                                          ndn_udp_header,
-                                          "#udp", NULL));
-    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
-                                          ndn_ip4_header,
-                                          "#ip4", NULL));
-    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
-                                          ndn_eth_header,
-                                          "#eth", NULL));
-    CHECK_RC(tapi_tad_tmpl_ptrn_set_payload_plain(&template, false,
-                                                  send_buf, pld_len));
-
-    if (strcmp(chksum, "correct") == 0)
-    {
-        sum_ok = true;
-    }
-    else if (chksum[0] == '+')
-    {
-        char           *end;
-        unsigned long   v = strtoul(chksum + 1, &end, 0);
-
-        if (end == chksum + 1 || *end != '\0')
-            TEST_FAIL("Invalide 'chksum' parameter value '%s'", chksum);
-
-        CHECK_RC(asn_write_int32(template, v,
-                                 "pdus.1.#ip4.pld-checksum.#diff"));
-        sum_ok = false;
-    }
-    else
-    {
-        TEST_FAIL("Invalid 'chksum' parameter value '%s'", chksum);
-    }
+    template = make_udp_template(send_buf, pld_len);
+    sum_ok = set_checksum(template, chksum);
 
     /* Start sending data */
     CHECK_RC(tapi_tad_trsend_start(host_csap->ta, 0, udp_ip4_send_csap,
@@ -162,16 +219,9 @@ main(int argc, char *argv[])
     MSLEEP(100);
 
     /* Start receiving data */
-    RPC_AWAIT_IUT_ERROR(pco);
-    rc = rpc_recv(pco, recv_socket, recv_buf, pld_len, RPC_MSG_DONTWAIT);
+    check_datagram(pco, recv_socket, send_buf, recv_buf, pld_len, sum_ok);
 
-    if (!sum_ok && rc != -1)
-        TEST_FAIL("Datadgram was received despite of incorrect checksum");
-    else if (sum_ok && rc != pld_len)
-        TEST_FAIL("Numbers of sent and received bytes differ");
-    else if (sum_ok && memcmp(send_buf, recv_buf, pld_len) != 0)
-        TEST_FAIL("UDP payload corrupted");
-
+    /*@ assert objective: te_fc_checked == 1; */
     TEST_SUCCESS;
 
 cleanup:

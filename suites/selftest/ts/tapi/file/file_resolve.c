@@ -46,6 +46,7 @@ main(int argc, char **argv)
     tapi_file_make_name(&rfile);
     if ((rc = tapi_file_copy_ta(NULL, lfile, pco_iut->ta, rfile.ptr)) != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("rcf_ta_put_file() failed; errno=%r", rc);
     }
 
@@ -59,6 +60,7 @@ main(int argc, char **argv)
     if (te_str_strip_prefix(absfile.ptr, agent_dir) == NULL)
     {
         ERROR("'%s' does not start with '%s'", absfile.ptr, agent_dir);
+        /*@ assert defect: !te_fc_has_prefix(absfile.ptr, agent_dir); */
         TEST_VERDICT("Relative name improperly resolved");
     }
 
@@ -70,6 +72,7 @@ main(int argc, char **argv)
     if (strcmp(absfile.ptr, absfile1) != 0)
     {
         ERROR("'%s' != '%s'", absfile.ptr, absfile1);
+        /*@ assert defect: !te_fc_same_str(absfile.ptr, absfile1); */
         TEST_VERDICT("Absolute name is resolved as relative");
     }
 
@@ -78,17 +81,21 @@ main(int argc, char **argv)
     if (strcmp(buf, content) != 0)
     {
         ERROR("'%s' != '%s'", buf, content);
+        /*@ assert defect: !te_fc_same_str((char *)buf, content); */
         TEST_VERDICT("The read back file is different from the original");
     }
 
-
+    /*@ assert objective: te_fc_has_prefix(absfile.ptr, agent_dir) &&
+          te_fc_same_str(absfile.ptr, absfile1) &&
+          te_fc_same_str((char *)buf, content); */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
+    if (rfile.ptr != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", rfile.ptr));
 
-    if (unlink(lfile) != 0)
+    if (lfile != NULL && unlink(lfile) != 0)
     {
         ERROR("File '%s' is not deleted", lfile);
     }

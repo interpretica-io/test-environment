@@ -48,6 +48,9 @@ main(int argc, char *argv[])
     TEST_SUBSTEP("Arm the timer");
 
     TEST_STEP("Run the exchange");
+    /*@ loop invariant 0 <= i <= loops;
+        loop assigns i;
+        loop variant loops - i; */
     for (i = 0; i < loops; i++)
     {
         TEST_SUBSTEP("Announce round %u", i);

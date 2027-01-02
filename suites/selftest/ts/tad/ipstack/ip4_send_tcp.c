@@ -58,11 +58,52 @@
 #include "tapi_rpcsock_macros.h"
 #include "tapi_test.h"
 #include "tapi_rpc_params.h"
+#include "tapi_ip4.h"
 #include "tapi_tcp.h"
 #include "tapi_sockaddr.h"
 #include "tapi_route_gw.h"
+#include "ipstack_tcp.h"
 
 #define TCP_FLAG_ACK 0x10
+
+/*
+ * Send a segment with the data, tell whether its checksum is correct
+ * according to the test parameter.
+ */
+/*@ requires conn != 0;
+    requires 0 < len && \valid_read(data + (0 .. len - 1));
+    requires te_fc_str(check_sum);
+    assigns te_fc_jump; */
+static bool
+send_segment(tapi_tcp_handler_t conn, const uint8_t *data, size_t len,
+             const char *check_sum)
+{
+    asn_value *template = NULL;
+    asn_value *pdu = NULL;
+    asn_value *pdu_ip = NULL;
+    bool       correct = (strcmp(check_sum, "correct") == 0);
+
+    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
+                                          ndn_tcp_header, "#tcp", &pdu));
+    CHECK_RC(asn_write_int32(pdu, TCP_FLAG_ACK, "flags.#plain"));
+    CHECK_RC(asn_write_int32(pdu, tapi_tcp_next_ackn(conn), "ackn.#plain"));
+    CHECK_RC(asn_write_int32(pdu, tapi_tcp_next_seqn(conn), "seqn.#plain"));
+    CHECK_RC(tapi_tad_tmpl_ptrn_set_payload_plain(&template, false,
+                                                  data, len));
+    if (!correct)
+    {
+        CHECK_RC(tapi_ip4_add_pdu(&template, &pdu_ip, false, 0, 0,
+                                  -1, -1, -1));
+        CHECK_RC(asn_write_int32(pdu_ip, rand_range(1, 255),
+                                 "pld-checksum.#diff"));
+    }
+
+    CHECK_RC(tapi_tcp_send_template(conn, template, RCF_MODE_BLOCKING));
+    CHECK_RC(tapi_tcp_update_sent_seq(conn, len));
+
+    asn_free_value(template);
+    return correct;
+}
 
 int
 main(int argc, char *argv[])
@@ -72,11 +113,9 @@ main(int argc, char *argv[])
 
     const struct sockaddr     *iut_addr = NULL;
     const struct sockaddr     *tst_addr = NULL;
-    struct sockaddr           *fake_tst_addr = NULL;
 
     const struct sockaddr     *iut_mac = NULL;
     const struct sockaddr     *tst_mac = NULL;
-    uint8_t                   *fake_tst_mac = NULL;
 
     const struct if_nameindex *iut_if = NULL;
     const struct if_nameindex *tst_if = NULL;
@@ -86,19 +125,15 @@ main(int argc, char *argv[])
     const char                *check_sum = NULL;
 
     int                        iut_tcp_sock = -1;
-    int                        tmp_sock = -1;
-    tapi_tcp_handler_t         tcp_conn;
+    tapi_tcp_handler_t         tcp_conn = 0;
 
-    void                      *send_buf = NULL;
-    void                      *recv_buf = NULL;
+    uint8_t                   *send_buf = NULL;
+    uint8_t                   *recv_buf = NULL;
 
-    asn_value                 *template = NULL;
-    asn_value                 *pdu = NULL;
-    asn_value                 *pdu_ip = NULL;
-
-    bool checksum_correct = true;
+    bool                       checksum_correct;
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
     TEST_GET_PCO(iut_pco);
     TEST_GET_PCO(tst_pco);
     TEST_GET_ADDR(iut_pco, iut_addr);
@@ -111,109 +146,38 @@ main(int argc, char *argv[])
     TEST_GET_STRING_PARAM(check_sum);
 
     if (payload_len < 1)
+    {
+        /*@ assert defect: payload_len < 1; */
         TEST_FAIL("Invalid payload_len parameter %d", payload_len);
+    }
 
-    /* Prepate fake ip address. */
-    fake_tst_addr = tapi_malloc(sizeof(struct sockaddr));
-    memcpy(fake_tst_addr, tst_addr, sizeof(struct sockaddr));
-    *((uint8_t *)&(((struct sockaddr_in *)(fake_tst_addr))->sin_addr.s_addr) +
-        3) = rand_range(50, 100);
-
-    /* Prepare fake mac address. */
-    fake_tst_mac = tapi_malloc(sizeof(uint8_t) * 6);
-    memcpy(fake_tst_mac, te_sockaddr_get_netaddr(tst_mac), sizeof(uint8_t) * 6);
-    do {
-        *(fake_tst_mac + rand_range(3,5)) = rand_range(1, 255);
-    } while (!memcmp(fake_tst_mac, te_sockaddr_get_netaddr(tst_mac), sizeof(uint8_t) * 6));
-
-    /* Open sock for listen. */
-    iut_tcp_sock = rpc_socket(iut_pco, RPC_PF_INET,
-                           RPC_SOCK_STREAM, RPC_PROTO_DEF);
-    bool optval = true;
-    rpc_setsockopt(iut_pco, iut_tcp_sock, RPC_SO_REUSEADDR, &optval);
-    rpc_bind(iut_pco, iut_tcp_sock, iut_addr);
-    rpc_listen(iut_pco, iut_tcp_sock, 1);
-
-    CHECK_RC(tapi_update_arp(iut_pco->ta, iut_if->if_name, NULL, NULL,
-                             fake_tst_addr, fake_tst_mac, false));
-    CFG_WAIT_CHANGES;
-
-    /* Establish TCP connection. */
-    CHECK_RC(tapi_tcp_init_connection(tst_pco->ta, TAPI_TCP_CLIENT,
-                             SA(fake_tst_addr), SA(iut_addr), tst_if->if_name,
-                             fake_tst_mac, te_sockaddr_get_netaddr(iut_mac),
-                             0, &tcp_conn));
-
-    CHECK_RC(tapi_tcp_wait_open(tcp_conn, 3000));
-    tmp_sock = rpc_accept(iut_pco, iut_tcp_sock, NULL, NULL);
-    rpc_close(iut_pco, iut_tcp_sock);
-    iut_tcp_sock = tmp_sock;
+    open_tcp_connection(iut_pco, tst_pco->ta, iut_addr, tst_addr, iut_mac,
+                        tst_mac, iut_if, tst_if, &iut_tcp_sock, &tcp_conn);
 
     /* Prepare send and receive buffers. */
     send_buf = te_make_buf_by_len(payload_len);
     recv_buf = tapi_malloc(payload_len);
 
-    /* Prepare data to send. */
-    CHECK_RC(tapi_tad_tmpl_ptrn_add_layer(&template, false,
-                                          ndn_tcp_header, "#tcp", &pdu));
-    CHECK_RC(asn_write_int32(pdu, TCP_FLAG_ACK, "flags.#plain"));
-    CHECK_RC(asn_write_int32(pdu, tapi_tcp_next_ackn(tcp_conn),
-                             "ackn.#plain"));
-    CHECK_RC(asn_write_int32(pdu, tapi_tcp_next_seqn(tcp_conn),
-                             "seqn.#plain"));
-    CHECK_RC(tapi_tad_tmpl_ptrn_set_payload_plain(&template, false,
-                                                  send_buf, payload_len));
-    if (strcmp(check_sum, "correct"))
-    {
-        checksum_correct = false;
-        CHECK_RC(tapi_ip4_add_pdu(&template, &pdu_ip, false, 0, 0, -1, -1, -1));
-        CHECK_RC(asn_write_int32(pdu_ip, rand_range(1, 255),
-                                 "pld-checksum.#diff"));
-    }
-
     /* Send data. */
-    CHECK_RC(tapi_tcp_send_template(tcp_conn, template, RCF_MODE_BLOCKING));
-    CHECK_RC(tapi_tcp_update_sent_seq(tcp_conn, payload_len));
+    checksum_correct = send_segment(tcp_conn, send_buf, payload_len,
+                                    check_sum);
 
     /* Give data some time to be received. */
     MSLEEP(100);
 
     /* Receive data. */
-    bool sock_ready_for_read;
-    RPC_GET_READABILITY(sock_ready_for_read, iut_pco, iut_tcp_sock, 1);
+    check_socket_data(iut_pco, iut_tcp_sock, send_buf, recv_buf,
+                      payload_len, checksum_correct);
 
-    if (checksum_correct)
-    {
-        if (sock_ready_for_read)
-        {
-            if (payload_len != rpc_recv(iut_pco, iut_tcp_sock,
-                                    recv_buf, payload_len, 0))
-            TEST_FAIL("Number of sended bytes diffes "
-                      "with number of received bytes.");
-
-            /* Check received data. */
-            if (memcmp(send_buf, recv_buf, payload_len))
-                TEST_FAIL("Received data corrupted.");
-        }
-        else
-            TEST_FAIL("Can not receive TCP packet");
-    }
-    else
-        if (sock_ready_for_read)
-            TEST_FAIL("TCP packet was received despite of incorrect cehcksum");
-
+    /*@ assert objective: te_fc_checked == 1; */
     TEST_SUCCESS;
 cleanup:
-    CLEANUP_CHECK_RC(tapi_tcp_send_rst(tcp_conn));
-    CLEANUP_CHECK_RC(tapi_tcp_destroy_connection(tcp_conn));
-    CLEANUP_RPC_CLOSE(iut_pco, iut_tcp_sock);
-
-    if (template != NULL)
+    if (tcp_conn != 0)
     {
-        asn_free_value(template);
-        template = NULL;
-        pdu = NULL;
+        CLEANUP_CHECK_RC(tapi_tcp_send_rst(tcp_conn));
+        CLEANUP_CHECK_RC(tapi_tcp_destroy_connection(tcp_conn));
     }
+    CLEANUP_RPC_CLOSE(iut_pco, iut_tcp_sock);
 
     free(send_buf);
     free(recv_buf);

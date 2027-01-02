@@ -75,6 +75,7 @@
 #include "tapi_atm.h"
 
 #include "tapi_test.h"
+#include "atm_ts.h"
 
 
 /** CSAP parameter specification type */
@@ -112,7 +113,6 @@ static csap_param_spec_type    ptrn_gfc;
 static csap_param_spec_type    ptrn_vpi;
 static csap_param_spec_type    ptrn_vci;
 static csap_param_spec_type    ptrn_payload_type;
-static csap_param_spec_type    ptrn_congestion;
 static csap_param_spec_type    ptrn_clp;
 static uint8_t                 gfc;
 static uint16_t                vpi;
@@ -121,73 +121,118 @@ static uint8_t                 payload_type;
 static bool congestion;
 static bool clp;
 
+/* What a callback changes, for proofs only */
+#define TE_FC_CB_ASSIGNS te_fc_checked, te_fc_jump
+#define TE_FC_CB_INVARIANT (te_fc_checked == te_fc_calls_)
+
+/* How many packets were as expected, for proofs only */
+//@ ghost unsigned int te_fc_checked;
+
+/*@ requires packet != \null && te_fc_str(label);
+    assigns te_fc_jump; */
+static int32_t
+get_field(const asn_value *packet, const char *label)
+{
+    int32_t value;
+
+    CHECK_RC(asn_read_int32(packet, &value, label));
+    return value;
+}
+
+/*@ requires packet != \null && \valid_read((bool *)user_data);
+    requires te_fc_checked < UINT_MAX;
+    assigns te_fc_checked, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 my_callback(asn_value *packet, void *user_data)
 {
-    int32_t tmp;
+    const bool *uni = user_data;
 
-    UNUSED(user_data);
+    int32_t got_gfc = 0;
+    int32_t got_vpi;
+    int32_t got_vci;
+    int32_t got_payload_type;
+    int32_t got_clp;
 
-    CHECK_RC(asn_read_int32(packet, &tmp, "pdus.0.#atm.gfc.#plain"));
-    if (tmp != gfc)
-        TEST_FAIL("Invalid GFC in received packet");
+    /* There is no such field in NNI header, zero is expected then */
+    if (*uni)
+        got_gfc = get_field(packet, "pdus.0.#atm.gfc.#plain");
+    if (got_gfc != gfc)
+    {
+        /*@ assert defect: got_gfc != gfc; */
+        TEST_FAIL("Invalid GFC in received packet: %d instead of %d",
+                  got_gfc, gfc);
+    }
 
-    CHECK_RC(asn_read_int32(packet, &tmp, "pdus.0.#atm.vpi.#plain"));
-    if (tmp != vpi)
-        TEST_FAIL("Invalid VPI in received packet");
+    got_vpi = get_field(packet, "pdus.0.#atm.vpi.#plain");
+    if (got_vpi != vpi)
+    {
+        /*@ assert defect: got_vpi != vpi; */
+        TEST_FAIL("Invalid VPI in received packet: %d instead of %d",
+                  got_vpi, vpi);
+    }
 
-    CHECK_RC(asn_read_int32(packet, &tmp, "pdus.0.#atm.vci.#plain"));
-    if (tmp != vci)
-        TEST_FAIL("Invalid VCI in received packet");
+    got_vci = get_field(packet, "pdus.0.#atm.vci.#plain");
+    if (got_vci != vci)
+    {
+        /*@ assert defect: got_vci != vci; */
+        TEST_FAIL("Invalid VCI in received packet: %d instead of %d",
+                  got_vci, vci);
+    }
 
-    CHECK_RC(asn_read_int32(packet, &tmp, "pdus.0.#atm.payload-type.#plain"));
-    if (tmp != payload_type)
-        TEST_FAIL("Invalid payload-type in received packet");
+    got_payload_type = get_field(packet, "pdus.0.#atm.payload-type.#plain");
+    if (got_payload_type != payload_type)
+    {
+        /*@ assert defect: got_payload_type != payload_type; */
+        TEST_FAIL("Invalid payload-type in received packet: %d instead of %d",
+                  got_payload_type, payload_type);
+    }
 
-    CHECK_RC(asn_read_int32(packet, &tmp, "pdus.0.#atm.clp.#plain"));
-    if (tmp != clp)
-        TEST_FAIL("Invalid CLP in received packet");
+    got_clp = get_field(packet, "pdus.0.#atm.clp.#plain");
+    if (got_clp != clp)
+    {
+        /*@ assert defect: got_clp != clp; */
+        TEST_FAIL("Invalid CLP in received packet: %d instead of %d",
+                  got_clp, clp);
+    }
 
     RING("Packet verification - OK");
+
+    /*@ assert objective_packet: got_gfc == gfc &&
+          got_vpi == vpi &&
+          got_vci == vci &&
+          got_payload_type == payload_type &&
+          got_clp == clp; */
+    //@ ghost te_fc_checked++;
 }
 
-int
-main(int argc, char *argv[])
+/* Whether a field with these CSAP and pattern parameters is to match */
+/*@ assigns \nothing;
+    ensures \result <==> (ptrn == CSAP_PARAM_UNSPEC ?
+      csap != CSAP_PARAM_NOMATCH : ptrn == CSAP_PARAM_MATCH); */
+static bool
+field_matches(csap_param_spec_type csap, csap_param_spec_type ptrn)
 {
-    tapi_env_host          *iut_host = NULL;
-    rcf_rpc_server         *pco_tst = NULL;
-    rcf_rpc_server         *pco_iut = NULL;
+    if (ptrn == CSAP_PARAM_UNSPEC)
+        return csap != CSAP_PARAM_NOMATCH;
 
-    const struct sockaddr  *iut_addr = NULL;
+    return ptrn == CSAP_PARAM_MATCH;
+}
 
-    uint8_t                 gfc_nomatch;
-    uint16_t                vpi_nomatch;
-    uint16_t                vci_nomatch;
-    uint8_t                 payload_type_nomatch;
-    bool congestion_nomatch;
-    bool clp_nomatch;
+/* Choose the value according to the parameter */
+#define PARAM_VALUE(spec_, match_, nomatch_) \
+    ((spec_) == CSAP_PARAM_UNSPEC ? NULL :                          \
+     (spec_) == CSAP_PARAM_MATCH ? (match_) : (nomatch_))
 
-    csap_handle_t           tcp_srv_csap = CSAP_INVALID_HANDLE;
-    int                     tst_s = -1;
-    int                     enable = 1;
-    int                     iut_s = -1;
-    asn_value              *csap_spec = NULL;
-    csap_handle_t           csap = CSAP_INVALID_HANDLE;
-    asn_value              *ptrn = NULL;
-
-    uint32_t                cell_hdr = 0;
-    uint8_t                 cell[ATM_CELL_LEN];
-
-    ssize_t                 r;
-    unsigned int            got = 0;
-
-
-    TEST_START;
-
-    TEST_GET_HOST(iut_host);
-    TEST_GET_PCO(pco_tst);
-    TEST_GET_PCO(pco_iut);
-    TEST_GET_ADDR(pco_iut, iut_addr);
+/* Get parameters of the test, tell whether there is GFC in the header */
+/*@ assigns type, csap_vpi, csap_vci, csap_congestion, csap_clp, ptrn_gfc,
+            ptrn_vpi, ptrn_vci, ptrn_payload_type, ptrn_clp, gfc, vpi, vci,
+            payload_type, congestion, clp, te_fc_jump;
+    ensures !\result ==> gfc == 0; */
+static bool
+get_params(int argc, char **argv)
+{
+    bool uni;
 
     TEST_GET_STRING_PARAM(type);
 
@@ -200,114 +245,195 @@ main(int argc, char *argv[])
     TEST_GET_CSAP_PARAM(ptrn_vpi);
     TEST_GET_CSAP_PARAM(ptrn_vci);
     TEST_GET_CSAP_PARAM(ptrn_payload_type);
-    TEST_GET_CSAP_PARAM(ptrn_congestion);
     TEST_GET_CSAP_PARAM(ptrn_clp);
 
-    if (strcmp(type, "uni") == 0)
-    {
+    uni = (strcmp(type, "uni") == 0);
+    gfc = 0;
+    if (uni)
         TEST_GET_INT_PARAM(gfc);
-        gfc_nomatch = (gfc + 1) & 0xf;
-    }
+
     TEST_GET_INT_PARAM(vpi);
-    if (vpi >= (1 << ((strcmp(type, "uni") == 0) ? 8 : 12)))
+    if (vpi >= (1 << (uni ? 8 : 12)))
+    {
+        /*@ assert defect: vpi >= 256; */
         TEST_FAIL("Too big VPI parameter");
-    vpi_nomatch = (vpi + 1) & 0xff;
+    }
     TEST_GET_INT_PARAM(vci);
-#if 0
-    if (vci >= (1 << 16))
-        TEST_FAIL("Too big VCI parameter");
-#endif
-    vci_nomatch = (vci + 1) & 0xffff;
     TEST_GET_INT_PARAM(payload_type);
     if (payload_type >= (1 << 3))
+    {
+        /*@ assert defect: payload_type >= 8; */
         TEST_FAIL("Too big payload-type parameter");
-    payload_type_nomatch = (payload_type + 1) & 0x7;
+    }
     TEST_GET_BOOL_PARAM(congestion);
-    payload_type |= !!congestion << 1;
-    congestion_nomatch = !congestion;
+    if (congestion)
+        payload_type |= ATM_PTI_CONGESTION;
     TEST_GET_BOOL_PARAM(clp);
-    clp_nomatch = !clp;
 
-    if (strcmp(type, "uni") == 0)
-        cell_hdr |= gfc << 28;
-    cell_hdr |= vpi << 20;
-    cell_hdr |= vci << 4;
-    cell_hdr |= payload_type << 1;
-    cell_hdr |= (clp) ? 1 : 0;
-    cell_hdr = htonl(cell_hdr);
+    return uni;
+}
 
-    /* Copy cell header */
-    memcpy(cell, &cell_hdr, sizeof(cell_hdr));
-    /* Initialize HEC as zero */
-    cell[ATM_HEADER_LEN - 1] = 0;
-    /* Fill in payload */
-    te_fill_buf(cell + ATM_HEADER_LEN, ATM_PAYLOAD_LEN);
+/*@ requires te_fc_str(ta) && \valid(csap);
+    requires \separated(csap, &te_fc_jump);
+    assigns *csap, te_fc_jump;
+    ensures *csap != CSAP_INVALID_HANDLE; */
+static void
+create_atm_csap(const char *ta, bool uni, int sock, csap_handle_t *csap)
+{
+    uint16_t   vpi_nomatch = (vpi + 1) & 0xff;
+    uint16_t   vci_nomatch = (vci + 1) & 0xffff;
+    bool       congestion_nomatch = !congestion;
+    bool       clp_nomatch = !clp;
+    asn_value *csap_spec = NULL;
 
-    CHECK_RC(tapi_tcp_server_csap_create(iut_host->ta, 0, iut_addr,
-                                         &tcp_srv_csap));
+    CHECK_RC(tapi_atm_add_csap_layer(
+                 &csap_spec, NULL, uni ? NDN_ATM_UNI : NDN_ATM_NNI,
+                 PARAM_VALUE(csap_vpi, &vpi, &vpi_nomatch),
+                 PARAM_VALUE(csap_vci, &vci, &vci_nomatch),
+                 PARAM_VALUE(csap_congestion, &congestion,
+                             &congestion_nomatch),
+                 PARAM_VALUE(csap_clp, &clp, &clp_nomatch)));
+    CHECK_RC(tapi_tad_socket_add_csap_layer(&csap_spec, sock));
+    CHECK_RC(tapi_tad_csap_create(ta, 0, "atm.socket", csap_spec, csap));
 
-    tst_s = rpc_socket(pco_tst, rpc_socket_domain_by_addr(iut_addr),
-                       RPC_SOCK_STREAM, RPC_PROTO_DEF);
-    rpc_setsockopt(pco_tst, tst_s, RPC_TCP_NODELAY, &enable);
-    rpc_connect(pco_tst, tst_s, iut_addr);
+    asn_free_value(csap_spec);
+}
 
-    CHECK_RC(tapi_tcp_server_recv(iut_host->ta, 0, tcp_srv_csap,
-                                  1000000, &iut_s));
+/*@ requires te_fc_str(ta) && csap != CSAP_INVALID_HANDLE;
+    assigns te_fc_jump; */
+static void
+start_receiver(const char *ta, bool uni, csap_handle_t csap)
+{
+    uint8_t    gfc_nomatch = (gfc + 1) & 0xf;
+    uint16_t   vpi_nomatch = (vpi + 1) & 0xff;
+    uint16_t   vci_nomatch = (vci + 1) & 0xffff;
+    uint8_t    payload_type_nomatch = (payload_type + 1) & 0x7;
+    bool       clp_nomatch = !clp;
+    asn_value *ptrn = NULL;
 
-    CHECK_RC(tapi_tad_csap_destroy(iut_host->ta, 0, tcp_srv_csap));
-    tcp_srv_csap = CSAP_INVALID_HANDLE;
-
-    CHECK_RC(tapi_atm_add_csap_layer(&csap_spec, NULL,
-                 (strcmp(type, "uni") == 0) ?  NDN_ATM_UNI : NDN_ATM_NNI,
-                 (csap_vpi == CSAP_PARAM_UNSPEC) ?  NULL :
-                 (csap_vpi == CSAP_PARAM_MATCH) ?  &vpi : &vpi_nomatch,
-                 (csap_vci == CSAP_PARAM_UNSPEC) ?  NULL :
-                 (csap_vci == CSAP_PARAM_MATCH) ?  &vci : &vci_nomatch,
-                 (csap_congestion == CSAP_PARAM_UNSPEC) ?  NULL :
-                 (csap_congestion == CSAP_PARAM_MATCH) ?  &congestion :
-                     &congestion_nomatch,
-                 (csap_clp == CSAP_PARAM_UNSPEC) ?  NULL :
-                 (csap_clp == CSAP_PARAM_MATCH) ?  &clp : &clp_nomatch));
-    CHECK_RC(tapi_tad_socket_add_csap_layer(&csap_spec, iut_s));
-    CHECK_RC(tapi_tad_csap_create(iut_host->ta, 0, "atm.socket",
-                                  csap_spec, &csap));
-
-    CHECK_RC(tapi_atm_add_pdu(&ptrn, true,
-                              (ptrn_gfc == CSAP_PARAM_UNSPEC ||
-                               strcmp(type, "uni") != 0) ?  NULL :
-                              (ptrn_gfc == CSAP_PARAM_MATCH) ?  &gfc : &gfc_nomatch,
-                              (ptrn_vpi == CSAP_PARAM_UNSPEC) ?  NULL :
-                              (ptrn_vpi == CSAP_PARAM_MATCH) ?  &vpi : &vpi_nomatch,
-                              (ptrn_vci == CSAP_PARAM_UNSPEC) ?  NULL :
-                              (ptrn_vci == CSAP_PARAM_MATCH) ?  &vci : &vci_nomatch,
-                              (ptrn_payload_type == CSAP_PARAM_UNSPEC) ?  NULL :
-                              (ptrn_payload_type == CSAP_PARAM_MATCH) ?  &payload_type :
-                              &payload_type_nomatch,
-                              (ptrn_clp == CSAP_PARAM_UNSPEC) ?  NULL :
-                              (ptrn_clp == CSAP_PARAM_MATCH) ?  &clp : &clp_nomatch));
-    CHECK_RC(tapi_tad_trrecv_start(iut_host->ta, 0, csap, ptrn, 1000, 1,
+    CHECK_RC(tapi_atm_add_pdu(
+                 &ptrn, true,
+                 !uni ? NULL : PARAM_VALUE(ptrn_gfc, &gfc, &gfc_nomatch),
+                 PARAM_VALUE(ptrn_vpi, &vpi, &vpi_nomatch),
+                 PARAM_VALUE(ptrn_vci, &vci, &vci_nomatch),
+                 PARAM_VALUE(ptrn_payload_type, &payload_type,
+                             &payload_type_nomatch),
+                 PARAM_VALUE(ptrn_clp, &clp, &clp_nomatch)));
+    CHECK_RC(tapi_tad_trrecv_start(ta, 0, csap, ptrn, 1000, 1,
                                    RCF_TRRECV_PACKETS));
 
-    r = rpc_write(pco_tst, tst_s, cell, sizeof(cell));
+    asn_free_value(ptrn);
+}
+
+/*@ requires te_fc_rpcs_live(pco) && te_fc_rpcs_strict(pco) && sock >= 0;
+    assigns te_fc_jump, pco->_errno, pco->err_jump, pco->iut_err_jump; */
+static void
+send_cell(rcf_rpc_server *pco, int sock)
+{
+    uint8_t cell[ATM_CELL_LEN];
+    ssize_t r;
+
+    fill_atm_header(cell, gfc, vpi, vci, payload_type, clp);
+    /* Initialize HEC as zero */
+    cell[ATM_HEADER_LEN - 1] = 0;
+    te_fill_buf(cell + ATM_HEADER_LEN, ATM_PAYLOAD_LEN);
+
+    r = rpc_write(pco, sock, cell, sizeof(cell));
     if (r != (ssize_t)sizeof(cell))
+    {
+        /*@ assert defect: r != ATM_CELL_LEN; */
         TEST_FAIL("Failed to send ATM cell via socket");
+    }
     RING("Sent ATM cell is %Tm", cell, sizeof(cell));
+}
 
-    rc = tapi_tad_trrecv_wait(iut_host->ta, 0, csap,
+/* How many times the cell was received or not as expected, for proofs only */
+//@ ghost int te_fc_received;
+
+/* Check that the cell is received if and only if it is expected */
+/*@ requires te_fc_str(ta) && csap != CSAP_INVALID_HANDLE;
+    requires te_fc_checked == 0 && te_fc_received < INT_MAX;
+    assigns te_fc_checked, te_fc_received, te_fc_jump;
+    ensures counted: te_fc_received == \old(te_fc_received) + 1; */
+static void
+check_reception(const char *ta, bool uni, csap_handle_t csap, bool expected)
+{
+    unsigned int got = 0;
+    te_errno     rc;
+
+    rc = tapi_tad_trrecv_wait(ta, 0, csap,
                               tapi_tad_trrecv_make_cb_data(my_callback,
-                                                           NULL),
+                                                           &uni),
                               &got);
-    if ((rc != 0) && (TE_RC_GET_ERROR(rc) != TE_ETIMEDOUT))
+    if (TE_RC_GET_ERROR(rc) != (expected ? 0 : TE_ETIMEDOUT))
+    {
+        /*@ assert defect:
+              te_fc_error(rc) != (expected ? 0 : TE_ETIMEDOUT); */
         TEST_FAIL("Unexpected result of the trrecv_wait operation: %r", rc);
+    }
+    if (got != (expected ? 1 : 0))
+    {
+        /*@ assert defect: got != (expected ? 1 : 0); */
+        TEST_FAIL("%u cells are received instead of %u", got,
+                  expected ? 1 : 0);
+    }
 
-    /* TODO: Check that packet have (not) to be catched */
+    /*@ assert objective_reception:
+          te_fc_error(rc) == (expected ? 0 : TE_ETIMEDOUT) &&
+          got == (expected ? 1 : 0) && te_fc_checked == got; */
+    //@ ghost te_fc_received++;
+}
 
+int
+main(int argc, char *argv[])
+{
+    tapi_env_host          *iut_host = NULL;
+    rcf_rpc_server         *pco_tst = NULL;
+    rcf_rpc_server         *pco_iut = NULL;
+
+    const struct sockaddr  *iut_addr = NULL;
+
+    bool                    uni;
+    bool                    expected;
+
+    csap_handle_t           tcp_srv_csap = CSAP_INVALID_HANDLE;
+    int                     tst_s = -1;
+    int                     iut_s = -1;
+    csap_handle_t           csap = CSAP_INVALID_HANDLE;
+
+    TEST_START;
+    //@ ghost te_fc_checked = 0;
+    //@ ghost te_fc_received = 0;
+
+    TEST_GET_HOST(iut_host);
+    TEST_GET_PCO(pco_tst);
+    TEST_GET_PCO(pco_iut);
+    TEST_GET_ADDR(pco_iut, iut_addr);
+
+    uni = get_params(argc, argv);
+
+    /*
+     * A parameter of the CSAP matters if the pattern says nothing about it.
+     * Congestion is a part of the payload type.
+     */
+    expected = field_matches(csap_vpi, ptrn_vpi) &&
+               field_matches(csap_vci, ptrn_vci) &&
+               field_matches(csap_clp, ptrn_clp) &&
+               field_matches(csap_congestion, ptrn_payload_type) &&
+               (!uni || field_matches(CSAP_PARAM_UNSPEC, ptrn_gfc));
+
+    connect_atm_sockets(iut_host->ta, iut_addr, pco_tst, &tcp_srv_csap,
+                        &tst_s, &iut_s);
+
+    create_atm_csap(iut_host->ta, uni, iut_s, &csap);
+    start_receiver(iut_host->ta, uni, csap);
+    send_cell(pco_tst, tst_s);
+    check_reception(iut_host->ta, uni, csap, expected);
+
+    /*@ assert objective: te_fc_received == 1; */
     TEST_SUCCESS;
 
 cleanup:
-    asn_free_value(ptrn);
-    asn_free_value(csap_spec);
-
     CLEANUP_RPC_CLOSE(pco_tst, tst_s);
 
     if (iut_host != NULL)

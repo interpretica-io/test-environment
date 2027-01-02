@@ -260,7 +260,8 @@ extern void te_vec_set_destroy_fn_safe(te_vec *vec,
  * @return Status code (always 0).
  */
 #define TE_VEC_APPEND_ARRAY(te_vec_, elements_, count_) \
-    (te_vec_append_array_safe(te_vec_, elements_, size_, sizeof(*(elements_))))
+    (te_vec_append_array_safe(te_vec_, elements_, count_, \
+                              sizeof(*(elements_))))
 
 /**
  * Count elements in a dynamic vector.
@@ -478,7 +479,7 @@ extern void te_vec_remove(te_vec *vec, size_t start_index, size_t count);
 static inline void
 te_vec_remove_index(te_vec *vec, size_t index)
 {
-    return te_vec_remove(vec, index, 1);
+    te_vec_remove(vec, index, 1);
 }
 
 /**

@@ -52,9 +52,11 @@ main(int argc, char **argv)
             if (got_value != value)
             {
                 ERROR_VERDICT("Values mismatch");
+                /*@ assert defect: got_value != value; */
                 TEST_FAIL("Value mismatch: set(%d) != got(%d)",
                           value, got_value);
             }
+            /*@ assert objective_int: got_value == value; */
             break;
         }
 
@@ -69,9 +71,11 @@ main(int argc, char **argv)
             if (strcmp(value, got_value) != 0)
             {
                 ERROR_VERDICT("Values mismatch");
+                /*@ assert defect: !te_fc_same_str(value, got_value); */
                 TEST_FAIL("Value mismatch: set('%s') != got('%s')",
                           value, got_value);
             }
+            /*@ assert objective_string: te_fc_same_str(value, got_value); */
             free(got_value);
             break;
         }
@@ -81,28 +85,37 @@ main(int argc, char **argv)
             const char *value;
             struct sockaddr_storage addr;
             struct sockaddr *got_addr;
+            int diff;
 
             TEST_GET_STRING_PARAM(value);
             CHECK_RC(te_sockaddr_netaddr_from_string(value, SA(&addr)));
             CHECK_RC(tapi_cache_add_addr(CONST_SA(&addr), "%s", instance));
             CHECK_RC(tapi_cache_get_addr(&got_addr, "%s", instance));
-            if (te_sockaddrcmp_no_ports(
+            diff = te_sockaddrcmp_no_ports(
                     CONST_SA(&addr), te_sockaddr_get_size(CONST_SA(&addr)),
-                    got_addr, te_sockaddr_get_size(got_addr)) != 0)
+                    got_addr, te_sockaddr_get_size(got_addr));
+            if (diff != 0)
             {
                 ERROR_VERDICT("Values mismatch");
+                /*@ assert defect: diff != 0; */
                 TEST_FAIL("Value mismatch: set('%s') != got('%s')",
                           te_sockaddr_get_ipstr(CONST_SA(&addr)),
                           te_sockaddr_get_ipstr(got_addr));
             }
+            /*@ assert objective_address: diff == 0; */
             free(got_addr);
             break;
         }
 
         default:
+            /*@ assert defect: type != CVT_INT32 && type != CVT_STRING &&
+                  type != CVT_ADDRESS; */
             TEST_VERDICT("Test does not support a value type");
     }
 
+    /* What was read is compared above, separately for every type */
+    /*@ assert objective: type == CVT_INT32 || type == CVT_STRING ||
+          type == CVT_ADDRESS; */
     TEST_SUCCESS;
 
 cleanup:

@@ -42,20 +42,25 @@ main(int argc, char **argv)
 
     TEST_STEP("Copy the file from TA to TA");
     tapi_file_make_name(&dst);
-    if (tapi_file_copy_ta(pco_iut->ta, src.ptr, pco_tst->ta, dst.ptr) != 0)
+    rc = tapi_file_copy_ta(pco_iut->ta, src.ptr, pco_tst->ta, dst.ptr);
+    if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("tapi_file_copy_ta() failed");
     }
 
     TEST_STEP("Check if the file exists on TA");
     file_check_exist(pco_tst, dst.ptr);
 
+    /*@ assert objective: file_exists == 1; */
     TEST_SUCCESS;
 
 cleanup:
 
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", src.ptr));
-    CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_tst->ta, "%s", dst.ptr));
+    if (src.ptr != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_iut->ta, "%s", src.ptr));
+    if (dst.ptr != NULL)
+        CLEANUP_CHECK_RC(tapi_file_ta_unlink_fmt(pco_tst->ta, "%s", dst.ptr));
 
     free(data);
     te_string_free(&src);

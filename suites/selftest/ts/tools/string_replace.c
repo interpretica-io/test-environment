@@ -25,6 +25,16 @@
 #include "te_str.h"
 #include "te_bufs.h"
 
+/* How many replacements were as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/*@ requires 1 <= orig_len && \valid_read(orig + (0 .. orig_len - 1));
+    requires rep == \null || rep_len == 0 ||
+      \valid_read(rep + (0 .. rep_len - 1));
+    requires te_fc_iovecs(exp_vec, n_exp);
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 make_replacement(char *orig, size_t orig_len,
                  size_t seg_start, size_t seg_len,
@@ -41,12 +51,20 @@ make_replacement(char *orig, size_t orig_len,
                                {.iov_base = str.ptr, .iov_len = str.len + 1}
                            }, TE_LL_RING))
     {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("The replacement was not correct");
     }
 
+    /*@ assert objective_replace: te_fc_same_iovecs; */
+    //@ ghost te_fc_checked++;
     te_string_free(&str);
 }
 
+/*@ requires 1 <= buf_len < INT_MAX / 2 && \valid_read(buf + (0 .. buf_len));
+    requires rep_len < INT_MAX / 2 && \valid_read(rep + (0 .. rep_len));
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_inner_replace_buf(size_t buf_len, char *buf,
                         size_t rep_len, char *rep)
@@ -69,6 +87,11 @@ check_inner_replace_buf(size_t buf_len, char *buf,
                      });
 }
 
+/*@ requires 1 <= buf_len < INT_MAX / 2 && \valid_read(buf + (0 .. buf_len));
+    requires rep_len < INT_MAX / 2 && \valid_read(rep + (0 .. rep_len));
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_append_replace_buf(size_t buf_len, char *buf,
                          size_t rep_len, char *rep)
@@ -89,6 +112,11 @@ check_append_replace_buf(size_t buf_len, char *buf,
                      });
 }
 
+/*@ requires 1 <= buf_len < INT_MAX / 2 && \valid_read(buf + (0 .. buf_len));
+    requires rep_len < INT_MAX / 2 && \valid_read(rep + (0 .. rep_len));
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_insert_buf(size_t buf_len, char *buf,
                  size_t rep_len, char *rep)
@@ -108,6 +136,10 @@ check_insert_buf(size_t buf_len, char *buf,
                      });
 }
 
+/*@ requires 1 <= buf_len < INT_MAX / 2 && \valid_read(buf + (0 .. buf_len));
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_delete_buf(size_t buf_len, char *buf)
 {
@@ -128,6 +160,10 @@ check_delete_buf(size_t buf_len, char *buf)
                      });
 }
 
+/*@ requires 1 <= buf_len < INT_MAX / 2 && \valid_read(buf + (0 .. buf_len));
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_zero_buf(size_t buf_len, char *buf, size_t rep_len)
 {
@@ -150,6 +186,11 @@ check_zero_buf(size_t buf_len, char *buf, size_t rep_len)
                      });
 }
 
+/*@ requires 1 <= buf_len < INT_MAX / 2 && \valid_read(buf + (0 .. buf_len));
+    requires rep_len < INT_MAX / 2 && \valid_read(rep + (0 .. rep_len));
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 2; */
 static void
 check_replace_suffix_buf(size_t buf_len, char *buf,
                         size_t rep_len, char *rep)
@@ -178,6 +219,11 @@ check_replace_suffix_buf(size_t buf_len, char *buf,
                      });
 }
 
+/*@ requires 1 <= buf_len < INT_MAX / 2 && \valid_read(buf + (0 .. buf_len));
+    requires max_len <= INT_MAX;
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_cut(size_t buf_len, char *buf, size_t max_len)
 {
@@ -192,24 +238,52 @@ check_cut(size_t buf_len, char *buf, size_t max_len)
     te_string_cut_beginning(&str, midpoint);
 
     if (str.len != buf_len - real_midpoint)
+    {
+        /*@ assert defect: str.len != buf_len - real_midpoint; */
         TEST_VERDICT("Prefix of unexpected length was cut");
+    }
     if (memcmp(str.ptr, buf + real_midpoint, str.len + 1) != 0)
+    {
+        /*@ assert defect: !te_fc_same_bytes(str.ptr, str.len + 1, 1,
+                                            buf + real_midpoint); */
         TEST_VERDICT("The remaining suffix is invalid");
+    }
 
+    /*@ assert objective_cut_beginning: str.len == buf_len - real_midpoint &&
+          te_fc_same_bytes(str.ptr, str.len + 1, 1, buf + real_midpoint); */
     te_string_reset(&str);
     te_string_append_buf(&str, buf, buf_len);
     te_string_cut(&str, midpoint);
 
     if (str.len != buf_len - real_midpoint)
+    {
+        /*@ assert defect: str.len != buf_len - real_midpoint; */
         TEST_VERDICT("Suffix of unexpected length was cut");
+    }
     if (memcmp(str.ptr, buf, str.len) != 0)
+    {
+        /*@ assert defect: !te_fc_same_bytes(str.ptr, str.len, 1, buf); */
         TEST_VERDICT("The remaining prefix is invalid");
+    }
     if (str.ptr[str.len] != '\0')
+    {
+        /*@ assert defect: str.ptr[str.len] != 0; */
         TEST_VERDICT("The remaining prefix is not NUL-terminated");
+    }
 
+    /*@ assert objective_cut: str.len == buf_len - real_midpoint &&
+          te_fc_same_bytes(str.ptr, str.len, 1, buf) &&
+          str.ptr[str.len] == 0; */
+    //@ ghost te_fc_checked++;
     te_string_free(&str);
 }
 
+/*@ requires 1 <= orig_len < INT_MAX / 2 && \valid_read(orig + (0 .. orig_len));
+    requires rep_len < INT_MAX / 2 && \valid_read(rep + (0 .. rep_len)) &&
+      te_fc_str(rep);
+    requires te_fc_checked < INT_MAX - 1;
+    assigns te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
 static void
 check_replace_fmt(size_t orig_len, char *orig, size_t rep_len, char *rep)
 {
@@ -222,7 +296,10 @@ check_replace_fmt(size_t orig_len, char *orig, size_t rep_len, char *rep)
     fmt_len = te_string_replace(&str, seg_start, seg_end - seg_start + 1,
                                 "%s%s", rep, rep);
     if (fmt_len != 2 * rep_len)
+    {
+        /*@ assert defect: fmt_len != 2 * rep_len; */
         TEST_VERDICT("Invalid replacement length");
+    }
 
     if (!te_compare_iovecs(4, (const struct iovec[4]){
                 {.iov_base = orig, .iov_len = seg_start},
@@ -236,12 +313,16 @@ check_replace_fmt(size_t orig_len, char *orig, size_t rep_len, char *rep)
                 {.iov_base = str.ptr,.iov_len = str.len + 1}
             }, TE_LL_RING))
     {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("The replacement was not correct");
     }
 
     fmt_len = te_string_replace(&str, seg_start, rep_len, NULL);
     if (fmt_len != 0)
+    {
+        /*@ assert defect: fmt_len != 0; */
         TEST_VERDICT("Non-zero replacement length on delete");
+    }
     if (!te_compare_iovecs(3, (const struct iovec[3]){
                 {.iov_base = orig, .iov_len = seg_start},
                 {.iov_base = rep, .iov_len = rep_len},
@@ -253,9 +334,12 @@ check_replace_fmt(size_t orig_len, char *orig, size_t rep_len, char *rep)
                 {.iov_base = str.ptr,.iov_len = str.len + 1}
             }, TE_LL_RING))
     {
+        /*@ assert defect: !te_fc_same_iovecs; */
         TEST_VERDICT("The replacement was not correct");
     }
 
+    /*@ assert objective_fmt: te_fc_same_iovecs && fmt_len == 0; */
+    //@ ghost te_fc_checked++;
     te_string_free(&str);
 }
 
@@ -271,6 +355,14 @@ main(int argc, char **argv)
     TEST_GET_UINT_PARAM(max_len);
     TEST_GET_UINT_PARAM(n_iterations);
 
+    /*@ admit params: 1 <= max_len < INT_MAX / 2 &&
+          n_iterations < INT_MAX / 10; */
+    //@ ghost te_fc_checked = 0;
+
+    /*@ loop invariant 0 <= i <= n_iterations;
+        loop invariant te_fc_checked == 9 * i;
+        loop assigns i, te_fc_checked, te_fc_same_iovecs, te_fc_jump;
+        loop variant n_iterations - i; */
     for (i = 0; i < n_iterations; i++)
     {
         size_t buf_len;
@@ -311,6 +403,8 @@ main(int argc, char **argv)
         free(rep);
     }
 
+    /* Every replacement counted is as expected, see check_*() */
+    /*@ assert objective: te_fc_checked == 9 * n_iterations; */
     TEST_SUCCESS;
 
 cleanup:

@@ -57,9 +57,11 @@ main(int argc, char **argv)
     if (strcmp(expanded, actual.ptr) != 0)
     {
         ERROR("Expected '%s', got '%s'", expanded, actual.ptr);
+        /*@ assert defect: !te_fc_same_str(expanded, actual.ptr); */
         TEST_VERDICT("Unexpected expansion");
     }
 
+    /*@ assert objective: te_fc_same_str(expanded, actual.ptr); */
     TEST_SUCCESS;
 
 cleanup:

@@ -42,10 +42,12 @@ main(int argc, char *argv[])
     rc = rcf_trpoll(csaps_null ? NULL : &csaps, 0, 0);
     if (TE_RC_GET_ERROR(rc) != TE_EINVAL)
     {
+        /*@ assert defect: te_fc_error(rc) != TE_EINVAL; */
         TEST_FAIL("rcf_trpoll(%sNULL, 0, 0) returned %r instead of %r",
                   csaps_null ? "" : "not-", rc, TE_EINVAL);
     }
 
+    /*@ assert objective: te_fc_error(rc) == TE_EINVAL; */
     TEST_SUCCESS;
 
 cleanup:

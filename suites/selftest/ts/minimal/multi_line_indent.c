@@ -38,9 +38,13 @@ main(int argc, char **argv)
     RING("Value of 'test_line' param is: %s", test_line);
 
     if (strcmp(test_line, check_line) != 0)
+    {
+        /*@ assert defect: !te_fc_same_str(test_line, check_line); */
         TEST_VERDICT("Incorrect value of 'test_line' after stripping "
                      "indentation");
+    }
 
+    /*@ assert objective: te_fc_same_str(test_line, check_line); */
     TEST_SUCCESS;
 
 cleanup:

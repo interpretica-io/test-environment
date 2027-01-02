@@ -1596,6 +1596,8 @@ tad_common_read_cb_sock(csap_p csap, int sock, unsigned int flags,
         struct iovec    iov[iovlen];
         struct msghdr   msg;
         ssize_t         r;
+        int             type;
+        socklen_t       type_len = sizeof(type);
 
         /* Convert packet segments to IO vector */
         rc = tad_pkt_segs_to_iov(pkt, iov, iovlen);
@@ -1617,8 +1619,19 @@ tad_common_read_cb_sock(csap_p csap, int sock, unsigned int flags,
             msg.msg_controllen = *cmsg_buf_len;
         }
 
-        /* TODO: possibly MSG_TRUNC and other flags are required */
-        flags |= MSG_TRUNC;
+        /*
+         * Get the real length of a datagram. For a stream socket the flag
+         * means that data is to be thrown away instead of being copied.
+         */
+        if (getsockopt(sock, SOL_SOCKET, SO_TYPE, &type, &type_len) != 0)
+        {
+            rc = TE_OS_RC(TE_TAD_CSAP, errno);
+            ERROR(CSAP_LOG_FMT "Failed to get socket type: %r",
+                  CSAP_LOG_ARGS(csap), rc);
+            return rc;
+        }
+        if (type != SOCK_STREAM)
+            flags |= MSG_TRUNC;
         r = recvmsg(sock, &msg, flags);
 
         if (r < 0)

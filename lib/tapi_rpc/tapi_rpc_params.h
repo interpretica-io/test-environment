@@ -384,6 +384,7 @@
  * The list of values allowed for parameter of type 'rpc_errno'
  */
 #define ERRNO_MAPPING_LIST \
+    MAPPING_LIST_ENTRY(EOK), \
     MAPPING_LIST_ENTRY(EPERM), \
     MAPPING_LIST_ENTRY(ENOENT), \
     MAPPING_LIST_ENTRY(ESRCH), \

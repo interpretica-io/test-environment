@@ -35,6 +35,39 @@
 /* Default path to memtier_benchmark. */
 #define MEMTIER_DEF_PATH "memtier_benchmark"
 
+/** Options of memcached */
+static tapi_memcached_opt memcached_opts;
+/** Options of memtier_benchmark */
+static tapi_memtier_opt memtier_opts;
+/** Report of memtier_benchmark */
+static tapi_memtier_report memtier_report;
+
+/**
+ * Fill in options of both tools.
+ *
+ * @param addr      Address of memcached.
+ */
+/*@ assigns memcached_opts, memtier_opts; */
+static void
+fill_opts(const struct sockaddr *addr)
+{
+    memcached_opts = tapi_memcached_default_opt;
+    memtier_opts = tapi_memtier_default_opt;
+
+    memcached_opts.tcp_port = addr;
+    memcached_opts.username = "root";
+
+    memtier_opts.server = addr;
+    memtier_opts.clients = TAPI_JOB_OPT_UINT_VAL(100);
+    memtier_opts.threads = TAPI_JOB_OPT_UINT_VAL(4);
+    memtier_opts.test_time = TAPI_JOB_OPT_UINT_VAL(MEMTIER_RUN_TIME);
+    memtier_opts.key_maximum = TAPI_JOB_OPT_UINT_VAL(1000);
+    memtier_opts.ratio = "1:1";
+    memtier_opts.key_pattern = "S:R";
+    memtier_opts.protocol = TAPI_MEMTIER_PROTO_MEMCACHE_TEXT;
+    memtier_opts.hide_histogram = true;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -44,9 +77,6 @@ main(int argc, char **argv)
     tapi_job_factory_t *factory = NULL;
     tapi_memcached_app *memcached_app = NULL;
     tapi_memtier_app *memtier_app = NULL;
-    tapi_memcached_opt memcached_opts = tapi_memcached_default_opt;
-    tapi_memtier_opt memtier_opts = tapi_memtier_default_opt;
-    tapi_memtier_report memtier_report = tapi_memtier_default_report;
     const char *memtier_path = NULL;
 
     te_errno rc_wait = 0;
@@ -56,18 +86,8 @@ main(int argc, char **argv)
     TEST_GET_PCO(iut_rpcs);
     TEST_GET_ADDR(iut_rpcs, iut_addr);
 
-    memcached_opts.tcp_port = iut_addr;
-    memcached_opts.username = "root";
-
-    memtier_opts.server = iut_addr;
-    memtier_opts.clients = TAPI_JOB_OPT_UINT_VAL(100);
-    memtier_opts.threads = TAPI_JOB_OPT_UINT_VAL(4);
-    memtier_opts.test_time = TAPI_JOB_OPT_UINT_VAL(MEMTIER_RUN_TIME);
-    memtier_opts.key_maximum = TAPI_JOB_OPT_UINT_VAL(1000);
-    memtier_opts.ratio = "1:1";
-    memtier_opts.key_pattern = "S:R";
-    memtier_opts.protocol = TAPI_MEMTIER_PROTO_MEMCACHE_TEXT;
-    memtier_opts.hide_histogram = true;
+    fill_opts(iut_addr);
+    memtier_report = tapi_memtier_default_report;
 
     TEST_STEP("Check that memtier_benchmark application can be "
               "found on IUT.");
@@ -106,6 +126,7 @@ main(int argc, char **argv)
                      TE_SEC2MS(MEMTIER_RUN_TIME + MEMTIER_WAIT_TIMEOUT));
     if (rc != 0)
     {
+        /*@ assert defect: rc != 0; */
         TEST_VERDICT("Failed to wait for memtier_benchmark completion: %r",
                      rc);
     }
@@ -114,8 +135,12 @@ main(int argc, char **argv)
     rc_wait = tapi_memcached_wait(memcached_app,
                                   TE_SEC2MS(MEMCACHED_WAIT_TIMEOUT));
 
-    if (rc_wait != 0 && TE_RC_GET_ERROR(rc_wait) != TE_EINPROGRESS)
+    /* Zero means that the process has finished */
+    if (TE_RC_GET_ERROR(rc_wait) != TE_EINPROGRESS)
+    {
+        /*@ assert defect: te_fc_error(rc_wait) != TE_EINPROGRESS; */
         TEST_FAIL("memcached is not running");
+    }
 
     TEST_STEP("Stop memcached on IUT.");
     CHECK_RC(tapi_memcached_stop(memcached_app));
@@ -126,12 +151,29 @@ main(int argc, char **argv)
     TEST_STEP("Print MI log of obtained report.");
     CHECK_RC(tapi_memtier_report_mi_log(&memtier_report));
 
+    TEST_STEP("Check that memtier_benchmark did something.");
+    if (!(memtier_report.totals.tps > 0.0))
+    {
+        /*@ assert defect:
+              !\gt_double(memtier_report.totals.tps, (double)0.0); */
+        TEST_VERDICT("memtier_benchmark made no operations");
+    }
+
+    /*@ assert objective: te_fc_error(rc_wait) == TE_EINPROGRESS &&
+          \gt_double(memtier_report.totals.tps, (double)0.0); */
     TEST_SUCCESS;
 
 cleanup:
-
+    /*@ assert apps: (memcached_app == \null || \valid(memcached_app)) &&
+          (memtier_app == \null || te_fc_memtier_usable(memtier_app)) &&
+          te_fc_jobs_owed == (memtier_app == \null ? 0 : 1); */
+    /*@ assert owned: (factory == \null || te_fc_factories_live(factory)) &&
+          te_fc_factories_owed == (factory == \null ? 0 : 1); */
     CLEANUP_CHECK_RC(tapi_memcached_destroy(memcached_app));
 
+    /*@ assert app_left:
+          (memtier_app == \null || te_fc_memtier_usable(memtier_app)) &&
+          te_fc_jobs_owed == (memtier_app == \null ? 0 : 1); */
     tapi_memtier_destroy_report(&memtier_report);
     CLEANUP_CHECK_RC(tapi_memtier_destroy(memtier_app));
 

@@ -51,9 +51,15 @@ main(int argc, char **argv)
 
 #define GET_DIR(_label, _var, _kind) \
     do {                                                                \
+        const char *dir;                                                \
+                                                                        \
         (_var) = tapi_cfg_base_get_ta_dir(pco_iut->ta, (_kind));        \
-        if (te_str_is_null_or_empty(_var))                              \
+        dir = (_var);                                                   \
+        if (te_str_is_null_or_empty(dir))                               \
+        {                                                               \
+            /*@ assert defect: dir == \null || *dir == 0; */            \
             TEST_VERDICT("Cannot get the " _label " directory");        \
+        }                                                               \
         RING("The " _label " directory on %s is %s",                    \
              pco_iut->ta, _var);                                        \
     } while (0)
@@ -70,6 +76,10 @@ main(int argc, char **argv)
     TEST_STEP("Get the library directory");
     GET_DIR("library", lib_dir, TAPI_CFG_BASE_TA_DIR_BIN);
 
+    /*@ assert objective: agent_dir != \null && *agent_dir != 0 &&
+          tmp_dir != \null && *tmp_dir != 0 &&
+          kmod_dir != \null && *kmod_dir != 0 &&
+          lib_dir != \null && *lib_dir != 0; */
     TEST_SUCCESS;
 
 cleanup:

@@ -31,9 +31,9 @@ int
 main(int argc, char **argv)
 {
     const char *template;
-    char **values1;
+    char **values1 = NULL;
     size_t n_values1;
-    char **values2;
+    char **values2 = NULL;
     size_t n_values2;
     unsigned int index_value;
     size_t i;
@@ -48,8 +48,14 @@ main(int argc, char **argv)
     TEST_GET_STRING_PARAM(expanded);
     TEST_GET_STRING_LIST_PARAM(values1, n_values1);
     TEST_GET_STRING_LIST_PARAM(values2, n_values2);
+    /*@ loop invariant 0 <= i <= n_values1;
+        loop assigns i, kvpairs;
+        loop variant i; */
     for (i = n_values1; i > 0; i--)
         te_kvpair_push(&kvpairs, "var1", "%s", values1[i - 1]);
+    /*@ loop invariant 0 <= i <= n_values2;
+        loop assigns i, kvpairs;
+        loop variant i; */
     for (i = n_values2; i > 0; i--)
         te_kvpair_push(&kvpairs, "var2", "%s", values2[i - 1]);
     TEST_GET_UINT_PARAM(index_value);
@@ -59,9 +65,11 @@ main(int argc, char **argv)
     if (strcmp(expanded, actual.ptr) != 0)
     {
         ERROR("Expected '%s', got '%s'", expanded, actual.ptr);
+        /*@ assert defect: !te_fc_same_str(expanded, actual.ptr); */
         TEST_VERDICT("Unexpected expansion");
     }
 
+    /*@ assert objective: te_fc_same_str(expanded, actual.ptr); */
     TEST_SUCCESS;
 
 cleanup:
@@ -69,8 +77,10 @@ cleanup:
     te_kvpair_fini(&kvpairs);
     te_string_free(&actual);
     /* FIXME: there should be a way to free string list params automatically */
-    free(values1[0]);
-    free(values2[0]);
+    if (values1 != NULL)
+        free(values1[0]);
+    if (values2 != NULL)
+        free(values2[0]);
     free(values1);
     free(values2);
     TEST_END;

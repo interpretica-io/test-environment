@@ -59,12 +59,17 @@ main(int argc, char **argv)
     TEST_STEP("Check that memcached is running");
     rc_wait = tapi_memcached_wait(app_iut, TE_SEC2MS(15));
 
-    if (rc_wait != 0 && TE_RC_GET_ERROR(rc_wait) != TE_EINPROGRESS)
+    /* Zero means that the process has finished */
+    if (TE_RC_GET_ERROR(rc_wait) != TE_EINPROGRESS)
+    {
+        /*@ assert defect: te_fc_error(rc_wait) != TE_EINPROGRESS; */
         TEST_FAIL("memcached is not running");
+    }
 
     TEST_STEP("Stop memcached on iut");
     CHECK_RC(tapi_memcached_stop(app_iut));
 
+    /*@ assert objective: te_fc_error(rc_wait) == TE_EINPROGRESS; */
     TEST_SUCCESS;
 
 cleanup:

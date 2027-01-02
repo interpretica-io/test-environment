@@ -5,6 +5,8 @@
  * Copyright (C) 2004-2022 OKTET Labs Ltd. All rights reserved.
  */
 
+/* frama-c: -t */
+
 #define TE_TEST_NAME  "tc_actualize_root"
 
 #include "te_defs.h"
@@ -17,15 +19,31 @@
 /* Callbacks opaque */
 typedef struct opaque_t {
     const char **subinstances;
-    int          num_subinstances;
+    size_t       num_subinstances;
 } opaque_t;
 
+/* What functions called back need, for proofs only */
+#define te_fc_opaque(ptr_) \
+    (\valid_read((opaque_t *)(ptr_)) && \
+     \valid_read(((opaque_t *)(ptr_))->subinstances + \
+                 (0 .. ((opaque_t *)(ptr_))->num_subinstances - 1)) && \
+     (\forall integer n_; \
+      0 <= n_ < ((opaque_t *)(ptr_))->num_subinstances ==> \
+      te_fc_str(((opaque_t *)(ptr_))->subinstances[n_])))
+#undef TE_FC_CB_READ_ONLY
+#define TE_FC_CB_READ_ONLY true
+#undef TE_FC_CB_ARGUMENT
+#define TE_FC_CB_ARGUMENT te_fc_opaque(&op)
+
+/*@ requires te_fc_str(method) && te_fc_str(oid);
+    requires te_fc_opaque(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_common(const char *method, const char *oid, void *opaque)
 {
     te_errno   rc;
     opaque_t  *op = opaque;
-    int        i;
+    size_t     i;
     cfg_handle handle;
 
     rc = cfg_find_str(oid, &handle);
@@ -35,8 +53,13 @@ cb_common(const char *method, const char *oid, void *opaque)
         if (rc != 0)
             return rc;
     }
+    /*@ loop invariant 0 <= i <= op->num_subinstances;
+        loop invariant te_fc_opaque(op);
+        loop assigns i, rc, handle, te_fc_cfg_state;
+        loop variant op->num_subinstances - i; */
     for (i = 0; i < op->num_subinstances; i++)
     {
+        /*@ assert name: te_fc_str(op->subinstances[i]); */
         rc = cfg_find_fmt(&handle, "%s/bar:%s", oid, op->subinstances[i]);
         if (rc != 0)
         {
@@ -57,6 +80,9 @@ cb_common(const char *method, const char *oid, void *opaque)
     return rc;
 }
 
+/*@ requires te_fc_str(oid);
+    requires te_fc_opaque(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m1(const char *oid, void *opaque)
 {
@@ -65,6 +91,9 @@ cb_m1(const char *oid, void *opaque)
     return cb_common("m1", oid, opaque);
 }
 
+/*@ requires te_fc_str(oid);
+    requires te_fc_opaque(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m2(const char *oid, void *opaque)
 {
@@ -73,6 +102,9 @@ cb_m2(const char *oid, void *opaque)
     return cb_common("m2", oid, opaque);
 }
 
+/*@ requires te_fc_str(oid);
+    requires te_fc_opaque(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m3(const char *oid, void *opaque)
 {
@@ -111,15 +143,25 @@ main(int argc, char **argv)
     op.num_subinstances = num_subinstances;
 
     TEST_STEP("Register all supported methods on area");
+    /*@ loop invariant 0 <= i <= sizeof(cbs) / sizeof(cbs[0]);
+        loop assigns i, te_fc_jump;
+        loop variant sizeof(cbs) / sizeof(cbs[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(cbs); i++)
     {
+        /*@ assert rows: i == 0 || i == 1 || i == 2; */
         RING("Register method '%s' on area '%s'", cbs[i].method, WORKAREA);
         CHECK_RC(tapi_cache_register(cbs[i].method, WORKAREA, cbs[i].cb_func));
     }
 
     TEST_STEP("Actualize an area");
+    /*@ loop invariant 0 <= i <= num_areas;
+        loop assigns i, j, te_fc_jump, te_fc_cfg_state;
+        loop variant num_areas - i; */
     for (i = 0; i < num_areas; i++)
     {
+        /*@ loop invariant 0 <= j <= num_methods;
+            loop assigns j, te_fc_jump, te_fc_cfg_state;
+            loop variant num_methods - j; */
         for (j = 0; j < num_methods; j++)
         {
             RING("Actualize area '%s' with method '%s'", areas[i], methods[j]);
@@ -127,6 +169,7 @@ main(int argc, char **argv)
         }
     }
 
+    /*@ assert objective: i == num_areas; */
     TEST_SUCCESS;
 
 cleanup:

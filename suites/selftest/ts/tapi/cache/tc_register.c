@@ -45,8 +45,15 @@ main(int argc, char **argv)
 
     TEST_STEP("Register methods on area");
 
+    /*@ loop invariant 0 <= i <= num_areas;
+        loop invariant i > 0 ==> j == num_methods;
+        loop assigns i, j, te_fc_jump;
+        loop variant num_areas - i; */
     for (i = 0; i < num_areas; i++)
     {
+        /*@ loop invariant 0 <= j <= num_methods;
+            loop assigns j, te_fc_jump;
+            loop variant num_methods - j; */
         for (j = 0; j < num_methods; j++)
         {
             RING("Register method '%s' on area '%s'", methods[j], areas[i]);
@@ -54,6 +61,7 @@ main(int argc, char **argv)
         }
     }
 
+    /*@ assert objective: i == num_areas && j == num_methods; */
     TEST_SUCCESS;
 
 cleanup:

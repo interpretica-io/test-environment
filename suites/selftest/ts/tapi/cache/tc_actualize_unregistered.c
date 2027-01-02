@@ -28,10 +28,14 @@ main(int argc, char **argv)
     RING("Actualize area '%s' with method '%s'", area, method);
     res = tapi_cache_actualize(method, NULL, "%s", area);
     if (res == 0)
+    {
+        /*@ assert defect: res == 0; */
         TEST_VERDICT("Unregistered area has been actualized unexpectedly");
+    }
     else if (TE_RC_GET_ERROR(res) != TE_ENOENT)
         CHECK_RC(res);
 
+    /*@ assert objective: res != 0 && te_fc_error(res) == TE_ENOENT; */
     TEST_SUCCESS;
 
 cleanup:

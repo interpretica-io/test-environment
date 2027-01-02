@@ -176,7 +176,6 @@
         <run>
           <script name="ip4_send_icmp_error_udp">
             <req id="TAD_IP4"/>
-            <req id="BROKEN"/>
           </script>
           <arg name="env">
               <value>{'host_csap'{{'pco_a':tester}, addr:'csap_addr':inet:unicast,addr:'csap_hwaddr':ether:unicast,if:'csap_if'},{{'pco':tester},addr:'sock_addr':inet:unicast,addr:'sock_hwaddr':ether:unicast,if:'sock_if'}}</value>
@@ -236,7 +235,11 @@
             <value>EHOSTUNREACH</value>
             <value>EHOSTUNREACH</value>
             <value>EHOSTUNREACH</value>
-            <value>EHOSTUNREACH</value>
+            <!--
+              Fragment reassembly time exceeded (11/1): Linux does not
+              report it to sockets, see icmp_unreach()
+            -->
+            <value>EOK</value>
           </arg>
         </run>
       </session>

@@ -36,6 +36,9 @@
 #endif
 
 #include "te_config.h"
+
+#include <inttypes.h>
+
 #include "te_string.h"
 #include "tapi_cfg_base.h"
 #include "tapi_cfg_memory.h"
@@ -62,6 +65,10 @@
  *
  * @return Status code.
  */
+/*@ requires te_fc_rpcs_live(iut_rpcs) && te_fc_jump == 0;
+    assigns te_fc_cfg_state, te_fc_jump, iut_rpcs->_errno,
+            iut_rpcs->err_jump, iut_rpcs->iut_err_jump;
+    ensures te_fc_jump == 0; */
 static te_errno
 add_dcb_tags(rcf_rpc_server *iut_rpcs)
 {
@@ -96,8 +103,19 @@ add_dcb_tags(rcf_rpc_server *iut_rpcs)
         goto out;
     }
 
+    /*@ loop invariant 0 <= i <= 3;
+        loop invariant te_fc_rpcs_live(iut_rpcs) && valid_read_string(if_oid);
+        loop assigns i, rc, present, te_fc_cfg_state;
+        loop variant 3 - i; */
     for (i = 0; i < TE_ARRAY_LEN(features); i++)
     {
+        /*@ admit table: te_fc_str(features[i].name) &&
+              te_fc_str(features[i].tag) &&
+              (features[i].is_present == &tapi_cfg_dcbx_is_present ||
+               features[i].is_present == &tapi_cfg_ets_is_present ||
+               features[i].is_present == &tapi_cfg_pfc_is_present); */
+        /*@ calls tapi_cfg_dcbx_is_present, tapi_cfg_ets_is_present,
+                  tapi_cfg_pfc_is_present; */
         rc = features[i].is_present(CFG_OID_GET_INST_NAME(oid, 1),
                                     CFG_OID_GET_INST_NAME(oid, 2),
                                     &present);
@@ -135,6 +153,8 @@ out:
  *
  * @return Status code.
  */
+/*@ requires te_fc_str(ta);
+    assigns te_fc_cfg_state; */
 static te_errno
 add_veth_tags(const char *ta)
 {
@@ -213,7 +233,7 @@ main(int argc, char **argv)
     /* Total memory in MB */
     CHECK_RC(tapi_cfg_get_memory(iut_rpcs->ta, 0, &memory));
     memory /= (1024 * 1024); /* Bytes to Megabytes */
-    te_string_append(&str, "%u", memory);
+    te_string_append(&str, "%" PRIu64, memory);
     CHECK_RC(tapi_tags_add_tag("total_memory_mb", str.ptr));
 
     memtier_path = getenv("TE_IUT_MEMTIER_PATH");

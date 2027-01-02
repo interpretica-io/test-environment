@@ -20,6 +20,23 @@ typedef struct opaque_t {
     int          num_subinstances;
 } opaque_t;
 
+/* What functions called back need, for proofs only */
+#define te_fc_subinstances(ptr_) \
+    (\valid_read((opaque_t *)(ptr_)) && \
+     ((opaque_t *)(ptr_))->num_subinstances >= 1 && \
+     \valid_read(((opaque_t *)(ptr_))->subinstances + \
+                 (0 .. ((opaque_t *)(ptr_))->num_subinstances - 1)) && \
+     (\forall integer n_; \
+      0 <= n_ < ((opaque_t *)(ptr_))->num_subinstances ==> \
+      te_fc_str(((opaque_t *)(ptr_))->subinstances[n_])))
+#undef TE_FC_CB_READ_ONLY
+#define TE_FC_CB_READ_ONLY true
+#undef TE_FC_CB_ARGUMENT
+#define TE_FC_CB_ARGUMENT te_fc_subinstances(&op)
+
+/*@ requires te_fc_str(method) && te_fc_str(oid);
+    requires te_fc_subinstances(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_common(const char *method, const char *oid, void *opaque)
 {
@@ -36,8 +53,13 @@ cb_common(const char *method, const char *oid, void *opaque)
         if (rc != 0)
             return rc;
     }
+    /*@ loop invariant 0 <= i <= op->num_subinstances;
+        loop invariant te_fc_subinstances(op);
+        loop assigns i, rc, handle, te_fc_cfg_state;
+        loop variant op->num_subinstances - i; */
     for (i = 0; i < op->num_subinstances; i++)
     {
+        /*@ assert name: te_fc_str(op->subinstances[i]); */
         if (strcmp(op->subinstances[i], "nil") == 0)
         {
             handle = handle_root;
@@ -65,6 +87,9 @@ cb_common(const char *method, const char *oid, void *opaque)
     return rc;
 }
 
+/*@ requires te_fc_str(oid);
+    requires te_fc_subinstances(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m1(const char *oid, void *opaque)
 {
@@ -73,6 +98,9 @@ cb_m1(const char *oid, void *opaque)
     return cb_common("m1", oid, opaque);
 }
 
+/*@ requires te_fc_str(oid);
+    requires te_fc_subinstances(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m2(const char *oid, void *opaque)
 {
@@ -81,6 +109,9 @@ cb_m2(const char *oid, void *opaque)
     return cb_common("m2", oid, opaque);
 }
 
+/*@ requires te_fc_str(oid);
+    requires te_fc_subinstances(opaque);
+    assigns te_fc_cfg_state; */
 static te_errno
 cb_m3(const char *oid, void *opaque)
 {
@@ -98,7 +129,16 @@ static const struct {
     { .method = "m3", .cb_func = cb_m3 },
 };
 
+/* If something was not as expected, for proofs only */
+//@ ghost int te_fc_wrong;
+
 /* It depends on cb_common() implementation */
+/*@ requires te_fc_str(area);
+    requires num_subs >= 1 && te_fc_result_list(subs, num_subs);
+    requires 1 <= num_methods <= INT_MAX;
+    requires te_fc_result_list(methods, num_methods);
+    assigns te_fc_wrong;
+    ensures te_fc_wrong == 0 <==> \old(te_fc_wrong) == 0 && \result; */
 static bool
 test_invalidation(const char *area, const char **subs, int num_subs,
                   const char **methods, size_t num_methods)
@@ -108,6 +148,7 @@ test_invalidation(const char *area, const char **subs, int num_subs,
     int i;
 
     rc = cfg_find_fmt(NULL, "%s/%s", TAPI_CACHE_ROOT_INST, area);
+    //@ ghost if (rc != 0) te_fc_wrong = 1;
     if (rc != 0)
     {
         success = false;
@@ -115,12 +156,19 @@ test_invalidation(const char *area, const char **subs, int num_subs,
                       area, rc);
     }
 
+    /*@ loop invariant 0 <= i <= num_subs;
+        loop invariant te_fc_wrong == 0 <==>
+          \at(te_fc_wrong, Pre) == 0 && success;
+        loop assigns i, rc, success, te_fc_wrong;
+        loop variant num_subs - i; */
     for (i = 0; i < num_subs; i++)
     {
         if (strcmp(subs[i], "nil") != 0)
         {
             rc = cfg_find_fmt(NULL, "%s/%s/bar:%s",
                               TAPI_CACHE_ROOT_INST, area, subs[i]);
+            /*@ ghost if (TE_FC_GHOST_ERROR(rc) != TE_ENOENT)
+                  te_fc_wrong = 1; */
             if (TE_RC_GET_ERROR(rc) != TE_ENOENT)
             {
                 success = false;
@@ -133,12 +181,24 @@ test_invalidation(const char *area, const char **subs, int num_subs,
             const char *leafs[] = {"baz", "qux"};
             size_t j, k;
 
+            /*@ loop invariant 0 <= j <= num_methods;
+                loop invariant te_fc_wrong == 0 <==>
+                  \at(te_fc_wrong, Pre) == 0 && success;
+                loop assigns j, k, rc, success, te_fc_wrong;
+                loop variant num_methods - j; */
             for (j = 0; j < num_methods; j++)
             {
+                /*@ loop invariant 0 <= k <= 2;
+                    loop invariant te_fc_wrong == 0 <==>
+                      \at(te_fc_wrong, Pre) == 0 && success;
+                    loop assigns k, rc, success, te_fc_wrong;
+                    loop variant 2 - k; */
                 for (k = 0; k < TE_ARRAY_LEN(leafs); k++)
                 {
                     rc = cfg_find_fmt(NULL, "%s/%s/%s:%s", TAPI_CACHE_ROOT_INST,
                                       area, leafs[k], methods[j]);
+                    /*@ ghost if (TE_FC_GHOST_ERROR(rc) != TE_ENOENT)
+                          te_fc_wrong = 1; */
                     if (TE_RC_GET_ERROR(rc) != TE_ENOENT)
                     {
                         success = false;
@@ -176,17 +236,33 @@ main(int argc, char **argv)
     TEST_GET_BOOL_PARAM(inv_method_by_method);
     op.subinstances = (const char **)subinstances;
     op.num_subinstances = num_subinstances;
+    /*@ assert subs: te_fc_subinstances(&op); */
 
     TEST_STEP("Register all supported methods on area");
+    /*@ loop invariant 0 <= i <= sizeof(cbs) / sizeof(cbs[0]);
+        loop invariant te_fc_subinstances(&op);
+        loop assigns i, te_fc_jump;
+        loop variant sizeof(cbs) / sizeof(cbs[0]) - i; */
     for (i = 0; i < TE_ARRAY_LEN(cbs); i++)
     {
+        /* The table is constant, but with -t (contents) not all is proved */
+        /*@ admit table: te_fc_str(cbs[i].method) &&
+              cbs[i].cb_func != \null; */
         RING("Register method '%s' on area '%s'", cbs[i].method, WORKAREA);
         CHECK_RC(tapi_cache_register(cbs[i].method, WORKAREA, cbs[i].cb_func));
     }
 
     TEST_STEP("Actualize an area");
+    /*@ loop invariant 0 <= i <= num_areas;
+        loop invariant te_fc_subinstances(&op);
+        loop assigns i, j, te_fc_jump, te_fc_cfg_state;
+        loop variant num_areas - i; */
     for (i = 0; i < num_areas; i++)
     {
+        /*@ loop invariant 0 <= j <= num_methods;
+            loop invariant te_fc_subinstances(&op);
+            loop assigns j, te_fc_jump, te_fc_cfg_state;
+            loop variant num_methods - j; */
         for (j = 0; j < num_methods; j++)
         {
             RING("Actualize area '%s' with method '%s'", areas[i], methods[j]);
@@ -195,11 +271,19 @@ main(int argc, char **argv)
     }
 
     TEST_STEP("Invalidate an area");
+    //@ ghost te_fc_wrong = 0;
+    /*@ loop invariant 0 <= i <= num_areas;
+        loop invariant te_fc_wrong == 0 <==> test_ok;
+        loop assigns i, j, test_ok, te_fc_wrong, te_fc_jump, te_fc_cfg_state;
+        loop variant num_areas - i; */
     for (i = 0; i < num_areas; i++)
     {
         CHECK_RC(cfg_tree_print(NULL, TE_LL_RING, TAPI_CACHE_ROOT_INST));
         if (inv_method_by_method)
         {
+            /*@ loop invariant 0 <= j <= num_methods;
+                loop assigns j, te_fc_jump, te_fc_cfg_state;
+                loop variant num_methods - j; */
             for (j = 0; j < num_methods; j++)
                 CHECK_RC(tapi_cache_invalidate(methods[j], "%s", areas[i]));
         }
@@ -208,15 +292,23 @@ main(int argc, char **argv)
             CHECK_RC(tapi_cache_invalidate(NULL, "%s", areas[i]));
         }
         /* Check invalidation results */
-        test_ok = test_invalidation((const char *)areas[i],
-                                    (const char **)subinstances,
-                                    num_subinstances,
-                                    (const char **)methods, num_methods);
+        if (!test_invalidation((const char *)areas[i],
+                               (const char **)subinstances,
+                               num_subinstances,
+                               (const char **)methods, num_methods))
+        {
+            test_ok = false;
+        }
     }
 
     if (!test_ok)
+    {
+        /*@ assert defect: te_fc_wrong != 0; */
         TEST_FAIL("Invalidation works improperly");
+    }
 
+    /* Every instance which must have gone was looked for */
+    /*@ assert objective: te_fc_wrong == 0; */
     TEST_SUCCESS;
 
 cleanup:

@@ -68,7 +68,107 @@
 #include "tapi_atm.h"
 
 #include "tapi_test.h"
+#include "atm_ts.h"
 
+
+/*@ requires te_fc_str(ta) && \valid(csap);
+    assigns *csap, te_fc_jump;
+    ensures *csap != CSAP_INVALID_HANDLE; */
+static void
+create_atm_csap(const char *ta, ndn_atm_type type, uint16_t vpi,
+                uint16_t vci, bool congestion, bool clp, int sock,
+                csap_handle_t *csap)
+{
+    asn_value *csap_spec = NULL;
+
+    CHECK_RC(tapi_atm_add_csap_layer(&csap_spec, NULL,
+                                     type, &vpi, &vci, &congestion, &clp));
+    CHECK_RC(tapi_tad_socket_add_csap_layer(&csap_spec, sock));
+    CHECK_RC(tapi_tad_csap_create(ta, 0, "atm.socket", csap_spec, csap));
+
+    asn_free_value(csap_spec);
+}
+
+/*@ requires te_fc_str(ta) && csap != CSAP_INVALID_HANDLE;
+    requires len <= ATM_PAYLOAD_LEN;
+    requires len == 0 || \valid_read(payload + (0 .. len - 1));
+    assigns te_fc_jump; */
+static void
+send_atm_cell(const char *ta, csap_handle_t csap, uint8_t gfc,
+              const uint8_t *payload, size_t len)
+{
+    asn_value *tmpl = NULL;
+
+    CHECK_RC(tapi_atm_add_pdu(&tmpl, false, &gfc, NULL, NULL, NULL, NULL));
+    CHECK_RC(tapi_atm_add_payload(tmpl, len, payload));
+    CHECK_RC(tapi_tad_trsend_start(ta, 0, csap, tmpl, RCF_MODE_BLOCKING));
+
+    asn_free_value(tmpl);
+}
+
+/* How many times the cell was as expected, for proofs only */
+//@ ghost int te_fc_checked;
+
+/* Check that the payload is received and is followed by zeros only */
+/*@ requires te_fc_rpcs_live(pco) && te_fc_rpcs_strict(pco) && sock >= 0;
+    requires \valid_read(exp_header + (0 .. ATM_HEADER_LEN - 2));
+    requires len <= ATM_PAYLOAD_LEN;
+    requires len == 0 || \valid_read(payload + (0 .. len - 1));
+    requires te_fc_checked < INT_MAX;
+    assigns te_fc_checked, te_fc_jump,
+            pco->_errno, pco->err_jump, pco->iut_err_jump;
+    ensures counted: te_fc_checked == \old(te_fc_checked) + 1; */
+static void
+check_atm_cell(rcf_rpc_server *pco, int sock, const uint8_t *exp_header,
+               const uint8_t *payload, size_t len)
+{
+    const uint8_t zeros[ATM_PAYLOAD_LEN] = { 0, };
+    uint8_t       cell[ATM_CELL_LEN];
+    ssize_t       r;
+
+    r = rpc_read(pco, sock, cell, sizeof(cell));
+    if (r != (ssize_t)sizeof(cell))
+    {
+        /*@ assert defect: r != ATM_CELL_LEN; */
+        TEST_FAIL("Failed to read ATM cell bytes");
+    }
+
+    RING("Sent payload is %Tm\nReceived cell is %Tm",
+         payload, len, cell, sizeof(cell));
+
+    if (memcmp(exp_header, cell, ATM_HEADER_LEN - 1) != 0)
+    {
+        /*@ assert defect:
+              !te_fc_same_bytes(exp_header, ATM_HEADER_LEN - 1, 1, cell); */
+        TEST_FAIL("Header of ATM cell%Tm\nis not as expected%Tm",
+                  cell, ATM_HEADER_LEN - 1, exp_header, ATM_HEADER_LEN - 1);
+    }
+
+    if (len > 0 && memcmp(payload, cell + ATM_HEADER_LEN, len) != 0)
+    {
+        /*@ assert defect:
+              !te_fc_same_bytes(payload, len, 1, cell + ATM_HEADER_LEN); */
+        TEST_FAIL("Payload received in ATM cell%Tm\n"
+                  "does not match sent data%Tm",
+                  cell + ATM_HEADER_LEN, len, payload, len);
+    }
+
+    if (memcmp(zeros, cell + ATM_HEADER_LEN + len,
+               ATM_PAYLOAD_LEN - len) != 0)
+    {
+        /*@ assert defect: !te_fc_same_bytes(zeros, ATM_PAYLOAD_LEN - len, 1,
+                                             cell + ATM_HEADER_LEN + len); */
+        TEST_FAIL("The rest of ATM cell is not filled with zeros%Tm",
+                  cell + ATM_HEADER_LEN + len, ATM_PAYLOAD_LEN - len);
+    }
+
+    /*@ assert objective_cell: r == ATM_CELL_LEN &&
+          te_fc_same_bytes(exp_header, ATM_HEADER_LEN - 1, 1, cell) &&
+          te_fc_same_bytes(payload, len, 1, cell + ATM_HEADER_LEN) &&
+          te_fc_same_bytes(zeros, ATM_PAYLOAD_LEN - len, 1,
+                           cell + ATM_HEADER_LEN + len); */
+    //@ ghost te_fc_checked++;
+}
 
 int
 main(int argc, char *argv[])
@@ -89,16 +189,14 @@ main(int argc, char *argv[])
     csap_handle_t           tcp_srv_csap = CSAP_INVALID_HANDLE;
     int                     tst_s = -1;
     int                     iut_s = -1;
-    asn_value              *csap_spec = NULL;
     csap_handle_t           csap = CSAP_INVALID_HANDLE;
-    void                   *payload = NULL;
+    uint8_t                *payload = NULL;
     size_t                  payload_len;
-    asn_value              *tmpl = NULL;
-    uint8_t                 cell[ATM_CELL_LEN];
-    ssize_t                 r;
+    uint8_t                 exp_header[ATM_HEADER_LEN - 1];
 
 
     TEST_START;
+    //@ ghost te_fc_checked = 0;
 
     TEST_GET_HOST(iut_host);
     TEST_GET_PCO(pco_tst);
@@ -113,51 +211,24 @@ main(int argc, char *argv[])
     /* It may be NULL, if payload_len is 0 */
     payload = te_make_buf(0, ATM_PAYLOAD_LEN, &payload_len);
 
-    CHECK_RC(tapi_tcp_server_csap_create(iut_host->ta, 0, iut_addr,
-                                         &tcp_srv_csap));
+    connect_atm_sockets(iut_host->ta, iut_addr, pco_tst, &tcp_srv_csap,
+                        &tst_s, &iut_s);
 
-    tst_s = rpc_socket(pco_tst, rpc_socket_domain_by_addr(iut_addr),
-                       RPC_SOCK_STREAM, RPC_PROTO_DEF);
-    rpc_connect(pco_tst, tst_s, iut_addr);
+    create_atm_csap(iut_host->ta, type, vpi, vci, congestion, clp, iut_s,
+                    &csap);
 
-    CHECK_RC(tapi_tcp_server_recv(iut_host->ta, 0, tcp_srv_csap,
-                                  1000000, &iut_s));
+    send_atm_cell(iut_host->ta, csap, gfc, payload, payload_len);
 
-    CHECK_RC(tapi_tad_csap_destroy(iut_host->ta, 0, tcp_srv_csap));
-    tcp_srv_csap = CSAP_INVALID_HANDLE;
+    fill_atm_header(exp_header, gfc, vpi, vci,
+                    congestion ? ATM_PTI_CONGESTION : 0, clp);
+    check_atm_cell(pco_tst, tst_s, exp_header, payload, payload_len);
 
-    CHECK_RC(tapi_atm_add_csap_layer(&csap_spec, NULL,
-                                     type, &vpi, &vci, &congestion, &clp));
-    CHECK_RC(tapi_tad_socket_add_csap_layer(&csap_spec, iut_s));
-    CHECK_RC(tapi_tad_csap_create(iut_host->ta, 0, "atm.socket",
-                                  csap_spec, &csap));
-
-    CHECK_RC(tapi_atm_add_pdu(&tmpl, false, &gfc, NULL, NULL, NULL, NULL));
-    CHECK_RC(tapi_atm_add_payload(tmpl, payload_len, payload));
-    CHECK_RC(tapi_tad_trsend_start(iut_host->ta, 0, csap, tmpl,
-                                   RCF_MODE_BLOCKING));
-
-    r = rpc_read(pco_tst, tst_s, cell, sizeof(cell));
-    if (r != sizeof(cell))
-        TEST_FAIL("Failed to read ATM cell bytes");
-
-    if (memcmp(payload, cell + ATM_HEADER_LEN, payload_len) != 0)
-    {
-        TEST_FAIL("Payload received in ATM cell%Tm\n"
-                  "does not match sent data%Tm",
-                  cell + ATM_HEADER_LEN, payload_len,
-                  payload, payload_len);
-    }
-
-    RING("Sent payload is %Tm\nReceived cell is %Tm",
-         payload, payload_len, cell, sizeof(cell));
-
+    /*@ assert objective: te_fc_checked == 1; */
     TEST_SUCCESS;
 
 cleanup:
-    asn_free_value(tmpl);
-    asn_free_value(csap_spec);
 
+    free(payload);
     CLEANUP_RPC_CLOSE(pco_tst, tst_s);
 
     if (iut_host != NULL)

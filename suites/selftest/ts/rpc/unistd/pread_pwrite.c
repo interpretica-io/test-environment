@@ -14,15 +14,16 @@
 int
 main(int argc, char **argv)
 {
-    int fd;
+    int fd = -1;
     rcf_rpc_server *pco_iut = NULL;
     const char template[] = "This is a test";
     off_t arbitrary_offset = 5;
     const char *file_name = "te_rpc_unistd_tmp";
     const char lookup_word[] = "test";
     char read_out[sizeof(lookup_word)];
-    off_t lookup_word_offset = strstr(template, lookup_word) - template
-                               + arbitrary_offset;
+    /* The word is at the end of the text */
+    off_t lookup_word_offset = sizeof(template) - sizeof(lookup_word) +
+                               arbitrary_offset;
 
     TEST_START;
 
@@ -39,15 +40,22 @@ main(int argc, char **argv)
 
     if (strncmp(read_out, lookup_word, sizeof(lookup_word)) != 0)
     {
+        /*@ assert defect: !te_fc_same_strn(&read_out[0], &lookup_word[0],
+                                            sizeof(lookup_word)); */
         TEST_VERDICT("Read chunk \"%s\" is not equal to expected chunk \"%s\"",
                      read_out, lookup_word);
     }
 
+    /*@ assert objective: te_fc_same_strn(&read_out[0], &lookup_word[0],
+                                           sizeof(lookup_word)); */
     TEST_SUCCESS;
 
 cleanup:
-    rpc_close(pco_iut, fd);
-    rpc_unlink(pco_iut, file_name);
+    if (fd >= 0)
+    {
+        rpc_close(pco_iut, fd);
+        rpc_unlink(pco_iut, file_name);
+    }
 
     TEST_END;
 }
