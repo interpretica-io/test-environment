@@ -5,6 +5,8 @@
  * Copyright (C) 2004-2022 OKTET Labs Ltd. All rights reserved.
  */
 
+/* frama-c: -t */
+
 #define TE_TEST_NAME  "tc_actualize_sub"
 
 #include "te_defs.h"

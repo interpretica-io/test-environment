@@ -42,6 +42,37 @@ and add it with `-c "-include my_contracts.h"`.
 not contradict each other: from contradictory ones anything is proved. Run it
 for every test that is proved.
 
+### A whole test suite
+
+Nothing is proved when a suite is built or run as usual. To prove its tests
+instead of running them, add `--verify-only` to the options of `run.sh` of
+the suite or of `dispatcher.sh`:
+
+    ./run.sh --verify-only
+    ./run.sh --verify-only --tester-run=ts/tad/ipstack
+
+TE is built first, as its headers are needed; with `--no-builder` the
+installed ones are used. Test Agents are not started. Only tests with
+annotations are proved, the number of others is printed. A test which says what
+its verdicts mean is checked with `-v` and `-s`, any other without them.
+Logs are in `verify_logs`. The exit status is 2 if something is not proved
+and 1 if nothing could be checked.
+
+Paths in `--tester-run` are of directories: a package of another name than its
+directory is not found. `--verify-jobs=<num>` limits the number of functions
+proved at a time. Flags like `-include my_contracts.h` are passed in
+`TE_VERIFY_CPPFLAGS`.
+
+`verify.sh` does the same without the dispatcher. It proves every function
+on its own, and annotated functions in headers of the suite, too. What is not
+proved in time is tried again at the end with four times more of it. If a test
+needs `-t`, say so in a line of the test, for all its functions or for some:
+
+    /* frama-c: -t */
+    /* frama-c: -t register_methods */
+
+### Tests of the mocks
+
 `selftest.sh -i <include dir>` checks the mocks on `tests/`. Run it after any
 change here: tests `good_*` have to be proved, and in each of `bad_*` only the
 goal named in its header has to fail; in `dead_*` a verdict cannot be reached.
@@ -93,9 +124,10 @@ parameters should be there.
 
 All tests of `suites/selftest/ts` with verdicts are proved with `-v`:
 
+    ./verify.sh -i <include dir> <suite>/ts tools/json
     ./run.sh -v -i <include dir> -c "-I<dir of the test> -I<suite>/ts" <test.c>
 
-Most take a minute or two without `-t`. Exceptions:
+With `run.sh` most take a minute or two without `-t`. Exceptions:
 
 - `tc_actualize_sub`, `tc_actualize_root`, `tc_actualize_star` and
   `tc_invalidate` from `tapi/cache`, `compound_list` and `compound_override`

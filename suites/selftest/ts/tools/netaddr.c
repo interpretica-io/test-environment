@@ -20,6 +20,8 @@
  */
 
 /** Logging subsystem entity name */
+/* frama-c: -t */
+
 #define TE_TEST_NAME    "netaddr"
 
 #include "te_config.h"

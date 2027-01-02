@@ -16,6 +16,8 @@
  */
 
 /** Logging subsystem entity name */
+/* frama-c: -t */
+
 #define TE_TEST_NAME    "tools/scandir"
 
 #include "te_config.h"

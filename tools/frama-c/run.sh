@@ -23,6 +23,7 @@ Usage: $(basename "$0") -i <include dir> [options] <test.c>...
   -t          use the contents of constant tables, those in headers too: every
               goal becomes larger
   -p          only parse the tests
+  -l          only list functions of the files, nothing else is needed for it
 
 Environment: FRAMA_C (frama-c), WP_PROVERS (alt-ergo,z3,cvc5),
 WP_TIMEOUT (15 seconds per goal), WP_PAR (4 provers at a time),
@@ -38,7 +39,7 @@ FUNCS=
 MODE=prove
 VERDICTS=
 TABLES=(-wp-no-init-const)
-while getopts "i:c:f:vstph" opt; do
+while getopts "i:c:f:vstplh" opt; do
     case "$opt" in
         i) TE_INC="$(cd "$OPTARG" && pwd)" ;;
         c) CPP_FLAGS="$OPTARG" ;;
@@ -48,11 +49,34 @@ while getopts "i:c:f:vstph" opt; do
         # Without -wp-literals WP takes all characters of literals for zeros
         t) TABLES=(-wp-init-const -wp-literals) ;;
         p) MODE=parse ;;
+        l) MODE=list ;;
         h) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
     esac
 done
 shift $((OPTIND - 1))
+
+# Functions defined in the file. The name is at the beginning of a line,
+# as the TE style asks for. Without the list WP would also try to prove
+# inline functions of all headers. Parts for DEBUG are never compiled.
+functions_of() {
+    awk '
+        /^#ifdef DEBUG$/ { debug = 1; next }
+        debug && /^#if/ { debug++ }
+        debug && /^#endif/ { debug-- }
+        debug { next }
+        /^[A-Za-z_][A-Za-z0-9_]*\(/ { name = $0; sub(/\(.*/, "", name) }
+        /;[ \t]*$/ { name = "" }
+        /^\{/ { if (name != "") print name; name = "" }
+    ' "$1" | paste -s -d , -
+}
+
+if [[ "$MODE" == list ]]; then
+    for file in "$@"; do
+        functions_of "$file" | tr , '\n'
+    done
+    exit 0
+fi
 
 if [[ -z "$TE_INC" || $# -eq 0 ]]; then
     usage >&2
@@ -86,21 +110,6 @@ grep -q '^char_is_unsigned: true' "$WORK/$MACHDEP"
 
 # String literals with bytes from 0x80, escaped or not
 HIGH_BYTES='"[^"]*(\\x[89a-fA-F][0-9a-fA-F]|\\[23][0-7][0-7]|'$'[\x80-\xff]'')[^"]*"'
-
-# Functions defined in the file. The name is at the beginning of a line,
-# as the TE style asks for. Without the list WP would also try to prove
-# inline functions of all headers. Parts for DEBUG are never compiled.
-functions_of() {
-    awk '
-        /^#ifdef DEBUG$/ { debug = 1; next }
-        debug && /^#if/ { debug++ }
-        debug && /^#endif/ { debug-- }
-        debug { next }
-        /^[A-Za-z_][A-Za-z0-9_]*\(/ { name = $0; sub(/\(.*/, "", name) }
-        /;[ \t]*$/ { name = "" }
-        /^\{/ { if (name != "") print name; name = "" }
-    ' "$1" | paste -s -d , -
-}
 
 # Print what matters from a log of Frama-C. Functions without a contract
 # are only named: WP makes an arbitrary guess about them.

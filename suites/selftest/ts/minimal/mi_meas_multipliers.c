@@ -14,6 +14,8 @@
  *
  */
 
+/* frama-c: -t */
+
 #ifndef DOXYGEN_TEST_SPEC
 
 #define TE_TEST_NAME    "mi_meas_multipliers"

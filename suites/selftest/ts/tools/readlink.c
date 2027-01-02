@@ -19,6 +19,8 @@
  */
 
 /** Logging subsystem entity name */
+/* frama-c: -t */
+
 #define TE_TEST_NAME    "readlink"
 
 #include "te_config.h"

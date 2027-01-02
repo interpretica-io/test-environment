@@ -17,6 +17,8 @@
  */
 
 /** Logging subsystem entity name */
+/* frama-c: -t */
+
 #define TE_TEST_NAME    "minimal/compound_override"
 
 #include "te_config.h"

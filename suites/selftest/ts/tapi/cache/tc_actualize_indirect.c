@@ -5,6 +5,8 @@
  * Copyright (C) 2004-2022 OKTET Labs Ltd. All rights reserved.
  */
 
+/* frama-c: -t register_methods */
+
 #define TE_TEST_NAME  "tc_actualize_indirect"
 
 #include "te_defs.h"
