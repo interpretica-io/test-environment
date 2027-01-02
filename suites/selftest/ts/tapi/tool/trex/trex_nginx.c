@@ -29,6 +29,123 @@
 /* Path to nginx exec. */
 const char *nginx_path = "nginx";
 
+/** Options of TRex */
+static tapi_trex_opt trex_opt;
+/** Report of TRex */
+static tapi_trex_report trex_report;
+/** ASTF template */
+static char astf_template[RCF_RPC_MAX_BUF];
+
+/**
+ * Get paths from the environment of the test and read the ASTF template.
+ * The test is skipped if there is no TRex.
+ */
+/*@ requires te_fc_jump == 0;
+    assigns te_fc_jump, trex_opt.trex_exec, astf_template[0 .. RCF_RPC_MAX_BUF - 1];
+    ensures te_fc_jump == 0 && te_fc_str(trex_opt.trex_exec);
+    ensures te_fc_str(&astf_template[0]); */
+static void
+read_environment(void)
+{
+    const char *astf_template_path;
+
+    trex_opt.trex_exec = getenv("TE_TREX_EXEC");
+    if (te_str_is_null_or_empty(trex_opt.trex_exec))
+        TEST_SKIP("Path to TRex exec is not specified in environment");
+
+    astf_template_path = getenv("TE_TREX_ASTF_TEMPLATE_PATH");
+    if (te_str_is_null_or_empty(astf_template_path))
+    {
+        /*@ assert defect: astf_template_path == \null ||
+              astf_template_path[0] == '\0'; */
+        TEST_FAIL("Path to TRex ASTF template is not specified in environment");
+    }
+
+    CHECK_RC(te_file_read_text(astf_template_path, astf_template,
+                               sizeof(astf_template)));
+}
+
+/** Check that there was traffic in both directions. */
+/*@ requires te_fc_jump == 0;
+    assigns te_fc_jump;
+    ensures te_fc_jump == 0;
+    ensures trex_report.tx_pkts > 0 && trex_report.rx_pkts > 0; */
+static void
+check_report(void)
+{
+    if (trex_report.tx_pkts == 0 || trex_report.rx_pkts == 0)
+    {
+        /*@ assert defect:
+              trex_report.tx_pkts == 0 || trex_report.rx_pkts == 0; */
+        TEST_VERDICT("TRex %s no packets",
+                     trex_report.tx_pkts == 0 ? "sent" : "received");
+    }
+}
+
+/**
+ * Add an HTTP server to nginx.
+ *
+ * @param ta        Test Agent.
+ * @param port_num  Port to listen at.
+ */
+/*@ requires te_fc_str(ta) && te_fc_jump == 0;
+    assigns te_fc_jump, te_fc_cfg_state;
+    ensures te_fc_jump == 0; */
+static void
+configure_nginx(const char *ta, unsigned int port_num)
+{
+    char *port = NULL;
+
+    TEST_SUBSTEP("Add nginx HTTP server on iut");
+    CHECK_RC(tapi_cfg_nginx_http_server_add(ta, NGINX_NAME, SRV_NAME));
+
+    TEST_SUBSTEP("Add nginx listening entry on iut");
+    port = te_string_fmt("%u", port_num);
+    CHECK_RC(tapi_cfg_nginx_http_listen_entry_add(ta, NGINX_NAME,
+                                                  SRV_NAME, LISTEN_NAME,
+                                                  port));
+    free(port);
+}
+
+/**
+ * Run both applications and get the report of TRex.
+ *
+ * @param ta            Test Agent with nginx.
+ * @param trex_app      TRex.
+ */
+/*@ requires te_fc_str(ta) && te_fc_trex_usable(trex_app);
+    requires te_fc_jump == 0;
+    assigns te_fc_jump, te_fc_cfg_state, trex_report;
+    ensures te_fc_jump == 0; */
+static void
+run_traffic(const char *ta, tapi_trex_app *trex_app)
+{
+    TEST_STEP("Start TRex and nginx instances");
+
+    TEST_SUBSTEP("Start nginx instance on iut");
+    CHECK_RC(tapi_cfg_nginx_enable(ta, NGINX_NAME));
+
+    TEST_SUBSTEP("Start TRex instance on tst");
+    CHECK_RC(tapi_trex_start(trex_app));
+
+    TEST_STEP("Wait for TRex and nginx apps to finish");
+
+    TEST_STEP("Wait for TRex instance completion");
+    CHECK_RC(tapi_trex_wait(trex_app, -1));
+
+    TEST_STEP("Stop TRex and nginx instances");
+
+    TEST_SUBSTEP("Stop TRex instance on tst");
+    CHECK_RC(tapi_trex_stop(trex_app));
+
+    TEST_SUBSTEP("Stop nginx instance on iut");
+    CHECK_RC(tapi_cfg_nginx_disable(ta, NGINX_NAME));
+
+    TEST_STEP("Get TRex instance report on tst");
+    CHECK_RC(tapi_trex_get_report(trex_app, &trex_report));
+    CHECK_RC(tapi_trex_report_mi_log(&trex_report));
+}
+
 int
 main(int argc, char **argv)
 {
@@ -39,24 +156,22 @@ main(int argc, char **argv)
     tapi_job_factory_t *factory_tst = NULL;
 
     tapi_trex_app *trex_app = NULL;
-    tapi_trex_opt trex_opt = tapi_trex_default_opt;
-    tapi_trex_report trex_report = { 0 };
 
     const struct sockaddr *iut_addr;
     const struct sockaddr *tst_addr;
 
     const struct if_nameindex *tst_if = NULL;
 
-    const char *astf_template_path;
-    char astf_template[RCF_RPC_MAX_BUF];
-
     double trex_duration;
     double trex_multiplier;
 
-    char *port = NULL;
     unsigned nginx_port;
+    bool nginx_added = false;
 
     TEST_START;
+
+    trex_opt = tapi_trex_default_opt;
+    trex_report = (tapi_trex_report){ 0 };
 
     TEST_STEP("Get parameters from environment");
 
@@ -79,16 +194,7 @@ main(int argc, char **argv)
 
     TEST_SUBSTEP("Initialize TRex params on tst");
 
-    trex_opt.trex_exec = getenv("TE_TREX_EXEC");
-    if (te_str_is_null_or_empty(trex_opt.trex_exec))
-        TEST_SKIP("Path to TRex exec is not specified in environment");
-
-    astf_template_path = getenv("TE_TREX_ASTF_TEMPLATE_PATH");
-    if (te_str_is_null_or_empty(astf_template_path))
-        TEST_FAIL("Path to TRex ASTF template is not specified in environment");
-
-    CHECK_RC(te_file_read_text(astf_template_path, astf_template,
-                               sizeof(astf_template)));
+    read_environment();
 
     trex_opt.driver = TE_TREX_PCI_DRIVER;
     trex_opt.astf_template = astf_template;
@@ -124,61 +230,58 @@ main(int argc, char **argv)
 
     TEST_SUBSTEP("Add nginx instance on iut");
     CHECK_RC(tapi_cfg_nginx_add(pco_iut->ta, NGINX_NAME));
+    nginx_added = true;
 
-    TEST_SUBSTEP("Add nginx HTTP server on iut");
-    CHECK_RC(tapi_cfg_nginx_http_server_add(pco_iut->ta, NGINX_NAME,
-                                            SRV_NAME));
-
-    TEST_SUBSTEP("Add nginx listening entry on iut");
-    CHECK_NOT_NULL(port = te_string_fmt("%u", nginx_port));
-    CHECK_RC(tapi_cfg_nginx_http_listen_entry_add(pco_iut->ta, NGINX_NAME,
-                                                  SRV_NAME, LISTEN_NAME,
-                                                  port));
+    configure_nginx(pco_iut->ta, nginx_port);
 
     TEST_SUBSTEP("Create TRex instance on tst");
     CHECK_RC(tapi_trex_create(factory_tst, &trex_opt, &trex_app));
 
-    TEST_STEP("Start TRex and nginx instances");
+    run_traffic(pco_iut->ta, trex_app);
 
-    TEST_SUBSTEP("Start nginx instance on iut");
-    CHECK_RC(tapi_cfg_nginx_enable(pco_iut->ta, NGINX_NAME));
+    TEST_STEP("Check that there was traffic in both directions");
+    check_report();
 
-    TEST_SUBSTEP("Start TRex instance on tst");
-    CHECK_RC(tapi_trex_start(trex_app));
-
-    TEST_STEP("Wait for TRex and nginx apps to finish");
-
-    TEST_STEP("Wait for TRex instance completion");
-    CHECK_RC(tapi_trex_wait(trex_app, -1));
-
-    TEST_STEP("Stop TRex and nginx instances");
-
-    TEST_SUBSTEP("Stop TRex instance on tst");
-    CHECK_RC(tapi_trex_stop(trex_app));
-
-    TEST_SUBSTEP("Stop nginx instance on iut");
-    CHECK_RC(tapi_cfg_nginx_disable(pco_iut->ta, NGINX_NAME));
-
-    TEST_STEP("Get TRex instance report on tst");
-    CHECK_RC(tapi_trex_get_report(trex_app, &trex_report));
-    CHECK_RC(tapi_trex_report_mi_log(&trex_report));
-
-    TEST_STEP("Delete nginx and TRex instances");
-
-    TEST_SUBSTEP("Delete nginx instance on iut");
-    CHECK_RC(tapi_cfg_nginx_del(pco_iut->ta, NGINX_NAME));
-
-    TEST_SUBSTEP("Delete TRex instance on tst");
-    CHECK_RC(tapi_trex_destroy(pco_tst->ta, trex_app, &trex_opt));
-    CHECK_RC(tapi_trex_destroy_report(&trex_report));
-
+    /*@ assert objective:
+          trex_report.tx_pkts > 0 && trex_report.rx_pkts > 0; */
     TEST_SUCCESS;
 
 cleanup:
-    tapi_job_factory_destroy(factory_iut);
-    tapi_job_factory_destroy(factory_tst);
+    /*@ assert apps:
+          (trex_app == \null || te_fc_trex_usable(trex_app)) &&
+          te_fc_jobs_owed == (trex_app == \null ? 0 : 1); */
+    /*@ assert nth:
+          te_fc_factory_nth(factory_iut, 0) &&
+          te_fc_factory_nth(factory_tst, 1); */
+    /*@ assert owned_iut_live:
+          factory_iut == \null || te_fc_factories_live(factory_iut); */
+    /*@ assert owned_tst_live:
+          factory_tst == \null || te_fc_factories_live(factory_tst); */
+    /*@ assert owned_differ:
+          factory_iut == \null || factory_iut != factory_tst; */
+    /*@ assert owned: te_fc_factories_owed ==
+          (factory_iut == \null ? 0 : 1) +
+          (factory_tst == \null ? 0 : 1); */
+    if (nginx_added)
+        CLEANUP_CHECK_RC(tapi_cfg_nginx_del(pco_iut->ta, NGINX_NAME));
+    if (trex_app != NULL)
+    {
+        CLEANUP_CHECK_RC(tapi_trex_destroy(pco_tst->ta, trex_app,
+                                           &trex_opt));
+    }
+    CLEANUP_CHECK_RC(tapi_trex_destroy_report(&trex_report));
 
-    free(port);
+    /* Applications are not factories, so nothing is changed above */
+    /*@ assert still_iut_live:
+          factory_iut == \null || te_fc_factories_live(factory_iut); */
+    /*@ assert still_tst_live:
+          factory_tst == \null || te_fc_factories_live(factory_tst); */
+    tapi_job_factory_destroy(factory_iut);
+    /*@ assert owned_left:
+          (factory_tst == \null || te_fc_factories_live(factory_tst)) &&
+          te_fc_factories_owed == (factory_tst == \null ? 0 : 1); */
+    tapi_job_factory_destroy(factory_tst);
+    /*@ assert nothing_owned: te_fc_factories_owed == 0; */
 
     TEST_END;
 }
