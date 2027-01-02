@@ -29,6 +29,12 @@
 #define MARK "6127"
 
 /* Number of processes whose argv is "sleep MARK", read from /proc. */
+/*@ requires te_fc_rpcs_live(rpcs) && te_fc_rpcs_strict(rpcs);
+    requires te_fc_jump == 0;
+    assigns rpcs->_errno, rpcs->err_jump, rpcs->iut_err_jump, te_fc_jump,
+            te_fc_dir_left;
+    ensures te_fc_jump == 0;
+    ensures te_fc_rpcs_strict(rpcs); */
 static unsigned int
 count_marked(rcf_rpc_server *rpcs)
 {
@@ -36,6 +42,11 @@ count_marked(rcf_rpc_server *rpcs)
     rpc_dirent *ent;
     unsigned int n = 0;
 
+    /*@ loop invariant te_fc_rpcs_live(rpcs) && te_fc_rpcs_strict(rpcs);
+        loop invariant te_fc_jump == 0 && dir != RPC_NULL;
+        loop assigns ent, n, rpcs->_errno, rpcs->err_jump,
+          rpcs->iut_err_jump, te_fc_jump, te_fc_dir_left;
+        loop variant te_fc_dir_left; */
     while ((ent = rpc_readdir(rpcs, dir)) != NULL)
     {
         char path[64];
@@ -53,13 +64,14 @@ count_marked(rcf_rpc_server *rpcs)
                 RPC_AWAIT_ERROR(rpcs);
                 len = rpc_read(rpcs, fd, buf, sizeof(buf) - 1);
                 rpc_close(rpcs, fd);
-                if (len > 0)
+                if (len > 0 && (size_t)len < sizeof(buf))
                 {
                     buf[len] = '\0';
+                    /*@ assert ended: valid_read_string(&buf[0]); */
                     /* cmdline is "sleep\0MARK\0" */
                     if (strcmp(buf, "sleep") == 0 &&
-                        (size_t)len > strlen("sleep") + 1 &&
-                        strcmp(buf + strlen("sleep") + 1, MARK) == 0)
+                        (size_t)len > sizeof("sleep") &&
+                        strcmp(buf + sizeof("sleep"), MARK) == 0)
                         n++;
                 }
             }
@@ -87,27 +99,45 @@ main(int argc, char **argv)
     CHECK_RC(rcf_rpc_server_create(ta, "pco_job", &pco_job));
     CHECK_RC(rcf_rpc_server_create(ta, "pco_check", &pco_check));
     CHECK_RC(tapi_job_factory_rpc_create(pco_job, &factory));
-    CHECK_RC(tapi_job_create(factory, NULL, "sleep",
-                             (const char *[]){ "sleep", MARK, NULL },
-                             NULL, &job));
+    /* It has a name because it is left to the server and not destroyed */
+    CHECK_RC(tapi_job_create_named(factory, "left", NULL, "sleep",
+                                   (const char *[]){ "sleep", MARK, NULL },
+                                   NULL, &job));
     CHECK_RC(tapi_job_start(job));
     te_motivated_msleep(500, "the job starts");
-    if ((n = count_marked(pco_check)) != 1)
+    n = count_marked(pco_check);
+    if (n != 1)
+    {
+        /*@ assert defect: n != 1; */
         TEST_FAIL("%u processes of the job before its RPC server is gone", n);
+    }
+    //@ ghost unsigned int running = n;
 
     TEST_STEP("Destroy the RPC server without stopping the job");
     CHECK_RC(rcf_rpc_server_destroy(pco_job));
     pco_job = NULL;
 
     TEST_STEP("The job's process is gone");
+    /*@ loop invariant 0 <= i <= 30;
+        loop invariant te_fc_rpcs_live(pco_check) &&
+          te_fc_rpcs_strict(pco_check);
+        loop invariant te_fc_jump == 0;
+        loop assigns i, n, pco_check->_errno, pco_check->err_jump,
+          pco_check->iut_err_jump, te_fc_jump, te_fc_dir_left;
+        loop variant 30 - i; */
     for (i = 0; i < 30 && (n = count_marked(pco_check)) != 0; i++)
         te_motivated_msleep(100, "the job is stopped");
     if (n != 0)
+    {
+        /*@ assert defect: n != 0; */
         TEST_VERDICT("The job outlived its RPC server");
+    }
 
+    /*@ assert objective: running == 1 && n == 0 && pco_job == \null; */
     TEST_SUCCESS;
 
 cleanup:
+    tapi_job_factory_destroy(factory);
     if (pco_job != NULL)
         CLEANUP_CHECK_RC(rcf_rpc_server_destroy(pco_job));
     if (pco_check != NULL)
